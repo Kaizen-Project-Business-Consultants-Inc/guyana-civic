@@ -206,19 +206,26 @@ export default function BarimaMemorial() {
           </h2>
           <div className="space-y-6 text-gray-600 leading-relaxed text-lg font-light">
             <p>
-              On a quiet stretch of the Barima River in Region 1, a boat carrying
-              passengers — families, workers, children — set out on what should have
-              been an ordinary journey through the waterways that connect the communities
-              of Barima-Waini.
+              On the night of July 17, 2026, the MV Barima left Georgetown on its usual
+              journey to Port Kaituma — a trip families, workers, and children take every
+              day. But as the ferry approached the Atlantic waters near Iron Punt, off the
+              Pomeroon coast, the sea turned unforgiving.
             </p>
             <p>
-              The river, which has long been a lifeline for the people of the region,
-              became the site of an unimaginable tragedy when the vessel capsized,
-              plunging its passengers into the water.
+              In the darkness, the vessel began to list. Moments later, it capsized in
+              the rough waves, sending everyone aboard into the water. A distress signal
+              was sent at 11:01 p.m., sparking a massive rescue effort that stretched
+              through the night.
             </p>
             <p>
-              Lives were lost. Families were shattered. A community that had always
-              depended on the river was left to grieve beside it.
+              Lives were lost. Families were broken. Communities across Guyana were left
+              grieving — united in shock, sorrow, and love for those who never made it home.
+            </p>
+            <p className="text-gray-700 font-normal italic mt-4">
+              This memorial stands for them.<br />
+              So their names are remembered.<br />
+              So their stories remain.<br />
+              So their light stays with us.
             </p>
           </div>
         </div>
