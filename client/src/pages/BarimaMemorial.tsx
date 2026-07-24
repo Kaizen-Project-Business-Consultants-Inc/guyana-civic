@@ -293,11 +293,12 @@ export default function BarimaMemorial() {
             {!showForm ? (
               <button
                 onClick={() => setShowForm(true)}
-                className="w-full py-5 rounded-xl border-2 border-dashed border-emerald-200
-                           text-emerald-600 hover:text-emerald-700 hover:border-emerald-400
-                           hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-3 text-lg"
+                className="w-full py-6 rounded-xl bg-emerald-600 text-white
+                           hover:bg-emerald-700 shadow-lg hover:shadow-xl
+                           transition-all flex items-center justify-center gap-3 text-lg font-medium
+                           ring-2 ring-emerald-300 ring-offset-2 animate-pulse hover:animate-none"
               >
-                <Heart className="h-5 w-5" />
+                <Heart className="h-6 w-6 fill-current" />
                 Light a Candle — Share Your Tribute
               </button>
             ) : (
