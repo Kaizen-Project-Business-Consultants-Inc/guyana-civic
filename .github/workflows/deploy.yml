@@ -90,8 +90,7 @@ jobs:
           sleep 20
           for i in $(seq 1 20); do
             BODY=$(curl -s --max-time 10 -A "$UA" https://reimagine-guyana.com/api/health || true)
-            echo "Attempt $i: $(echo "$BODY" | tr -d "
-" | cut -c1-300)"
+            echo "Attempt $i: $(echo "$BODY" | tr -d '\n' | cut -c1-300)"
             if echo "$BODY" | grep -q "\"version\":\"$GITHUB_SHA\""; then
               curl -s --max-time 10 -A "$UA" https://barima.reimagine-guyana.com/ | grep -q "Barima River Memorial" || { echo "Memorial site is not answering"; exit 1; }
               echo "Live: $GITHUB_SHA"
