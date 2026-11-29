@@ -84,15 +84,16 @@ export function serveStatic(app: Express) {
     );
   }
 
-  // Serve memorial-specific meta tags for barima subdomain
   const indexPath = path.resolve(distPath, "index.html");
-  app.use((req, res, next) => {
+
+  // Real files first; every other path falls through to the app page below
+  app.use(express.static(distPath, { index: false }));
+
+  app.use("*", (req, res) => {
     const host = req.hostname || "";
-    if (!host.startsWith("barima.")) return next();
+    if (!host.startsWith("barima.")) return res.sendFile(indexPath);
 
-    // Let API and asset requests pass through
-    if (req.path.startsWith("/api/") || req.path.startsWith("/assets/")) return next();
-
+    // Serve memorial-specific meta tags for barima subdomain
     let html = fs.readFileSync(indexPath, "utf-8");
     html = html
       .replace(
@@ -121,7 +122,7 @@ export function serveStatic(app: Express) {
       )
       .replace(
         "</head>",
-        '  <meta property="og:image" content="https://barima.reimagine-guyana.com/assets/coat-of-arms-CuozGH1x.png">\n' +
+        '  <meta property="og:image" content="https://barima.reimagine-guyana.com/coat-of-arms.png">\n' +
         '  <meta property="og:image:width" content="400">\n' +
         '  <meta property="og:image:height" content="400">\n' +
         '  <meta name="twitter:card" content="summary">\n' +
@@ -130,12 +131,5 @@ export function serveStatic(app: Express) {
         "  </head>"
       );
     res.status(200).set({ "Content-Type": "text/html" }).end(html);
-  });
-
-  app.use(express.static(distPath));
-
-  // fall through to index.html if the file doesn't exist
-  app.use("*", (_req, res) => {
-    res.sendFile(indexPath);
   });
 }

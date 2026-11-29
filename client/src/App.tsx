@@ -20,13 +20,20 @@ import ProjectPage from "@/pages/ProjectPage";
 import Unauthorized from "@/pages/Unauthorized";
 import NotFound from "@/pages/NotFound";
 import BarimaMemorial from "@/pages/BarimaMemorial";
+import MemorialModeration from "@/pages/MemorialModeration";
 import React from "react";
 
 const isMemorialSubdomain = window.location.hostname.startsWith("barima.");
 
+// On the memorial subdomain, /moderate is the tribute review page
+function MemorialSite() {
+  const isModeration = window.location.pathname.replace(/\/+$/, "") === "/moderate";
+  return isModeration ? <MemorialModeration /> : <BarimaMemorial />;
+}
+
 function Router() {
   if (isMemorialSubdomain) {
-    return <BarimaMemorial />;
+    return <MemorialSite />;
   }
 
   return (
@@ -44,6 +51,7 @@ function Router() {
       <Route path="/ministerial/dashboard" component={MinisterialDashboard} />
       <Route path="/project/:id" component={({ params }: { params: { id: string } }) => <ProjectPage projectId={params.id} />} />
       <Route path="/barima-memorial" component={BarimaMemorial} />
+      <Route path="/barima-memorial/moderate" component={MemorialModeration} />
       <Route path="/unauthorized" component={Unauthorized} />
       <Route component={NotFound} />
     </Switch>
@@ -58,7 +66,7 @@ function App() {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider defaultTheme="light" storageKey="memorial-theme">
             <TooltipProvider>
-              <BarimaMemorial />
+              <MemorialSite />
               <Toaster />
             </TooltipProvider>
           </ThemeProvider>

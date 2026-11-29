@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Heart, Send, ImagePlus, X, Flame, Clock, MapPin, Users, Feather } from "lucide-react";
-import coatOfArmsImg from "@/assets/coat-of-arms.png";
+
+// Served from client/public at a fixed URL, which link previews also point at
+const coatOfArmsImg = "/coat-of-arms.png";
 
 interface Tribute {
   id: string;
@@ -95,6 +97,7 @@ export default function BarimaMemorial() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [awaitingReview, setAwaitingReview] = useState(false);
 
   const { data: tributes = [], isLoading } = useQuery<Tribute[]>({
     queryKey: ["/api/memorial/tributes"],
@@ -118,10 +121,14 @@ export default function BarimaMemorial() {
         method: "POST",
         body: formData,
       });
-      if (!res.ok) throw new Error("Failed to submit tribute");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || "Failed to submit. Please try again.");
+      }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (saved: { pending?: boolean }) => {
+      setAwaitingReview(Boolean(saved.pending));
       queryClient.invalidateQueries({ queryKey: ["/api/memorial/tributes"] });
       setName("");
       setRelationship("");
@@ -290,9 +297,14 @@ export default function BarimaMemorial() {
 
           {/* Share tribute button / form */}
           <div className="mb-12">
+            {awaitingReview && !showForm && (
+              <p className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-4 text-center text-emerald-800">
+                Thank you. Your tribute has been received and will appear here once it has been reviewed.
+              </p>
+            )}
             {!showForm ? (
               <button
-                onClick={() => setShowForm(true)}
+                onClick={() => { setAwaitingReview(false); setShowForm(true); }}
                 className="w-full py-6 rounded-xl bg-emerald-600 text-white
                            hover:bg-emerald-700 shadow-lg hover:shadow-xl
                            transition-all flex items-center justify-center gap-3 text-lg font-medium
@@ -420,7 +432,7 @@ export default function BarimaMemorial() {
 
                   {submitMutation.isError && (
                     <p className="text-red-400 text-sm">
-                      Failed to submit. Please try again.
+                      {submitMutation.error.message}
                     </p>
                   )}
                 </div>
