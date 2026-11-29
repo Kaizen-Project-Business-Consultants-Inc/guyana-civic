@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes.js";
 import { setupVite, serveStatic, log } from "./vite.js";
 import session from "express-session";
+import { prepareDatabase } from "./migrate.js";
 
 const app = express();
 app.use(express.json());
@@ -57,6 +58,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  await prepareDatabase();
   const server = await registerRoutes(app);
 
   app.use((err: Error & { status?: number; statusCode?: number }, _req: Request, res: Response, _next: NextFunction) => {

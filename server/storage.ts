@@ -27,6 +27,8 @@ import {
   type InsertAnnouncement
 } from "../shared/schema.js";
 import { randomUUID } from "crypto";
+import { isDatabaseConfigured } from "./db.js";
+import { DatabaseStorage } from "./db-storage.js";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -1440,6 +1442,7 @@ export class MemStorage implements IStorage {
       updatedAt: now,
       priority: insertIssue.priority || "medium",
       status: insertIssue.status || "submitted",
+      citizenId: insertIssue.citizenId ?? null,
       assignedToId: insertIssue.assignedToId || null,
       resolutionNotes: insertIssue.resolutionNotes || null
     };
@@ -1459,14 +1462,13 @@ export class MemStorage implements IStorage {
 
 }
 
-// Use DatabaseStorage when DATABASE_URL is set, otherwise fall back to MemStorage
+// Use the MySQL database when one is configured, otherwise fall back to MemStorage
 function createStorage(): IStorage {
-  if (process.env.DATABASE_URL) {
-    console.log("Using DatabaseStorage (PostgreSQL)");
-    const { DatabaseStorage } = require("./db-storage");
+  if (isDatabaseConfigured) {
+    console.log("Using DatabaseStorage (MySQL)");
     return new DatabaseStorage();
   }
-  console.log("Using MemStorage (in-memory) - set DATABASE_URL for persistent storage");
+  console.log("Using MemStorage (in-memory) - set DATABASE_URL or DB_USER/DB_NAME for persistent storage");
   return new MemStorage();
 }
 

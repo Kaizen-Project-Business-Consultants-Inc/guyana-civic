@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage.js";
+import { isDatabaseConfigured } from "./db.js";
 import {
   insertTimesheetSchema,
   insertTimesheetEntrySchema,
@@ -51,9 +52,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const initializeUsers = async () => {
     try {
       // Check if users already exist
+      // A real database never gets accounts with a known password: there the
+      // starting password must come from INITIAL_STAFF_PASSWORD.
+      const configuredPassword = process.env.INITIAL_STAFF_PASSWORD?.trim() || "";
+      if (isDatabaseConfigured && configuredPassword.length < 12) {
+        console.warn("WARNING: INITIAL_STAFF_PASSWORD is not set (or is under 12 characters). No starting staff accounts were created.");
+        return;
+      }
+      // "jurisdiction-1" only exists in the in-memory sample data
+      const jurisdictionId = isDatabaseConfigured ? null : "jurisdiction-1";
+
       const existingUser = await storage.getUserByUsername("pm");
       if (!existingUser) {
-        const defaultPassword = await bcrypt.hash("password", 10);
+        const defaultPassword = await bcrypt.hash(configuredPassword || "password", 10);
 
         // Create default PM user
         await storage.createUser({
@@ -62,7 +73,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fullName: "Project Manager",
           password: defaultPassword,
           role: "pm",
-          jurisdictionId: "jurisdiction-1",
+          jurisdictionId,
           phone: "+592-123-4567"
         });
 
@@ -73,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fullName: "RDC Senior Manager",
           password: defaultPassword,
           role: "rdc_manager",
-          jurisdictionId: "jurisdiction-1",
+          jurisdictionId,
           phone: "+592-123-4568"
         });
 
@@ -84,7 +95,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fullName: "Minister of Local Government",
           password: defaultPassword,
           role: "minister",
-          jurisdictionId: "jurisdiction-1",
+          jurisdictionId,
           phone: "+592-123-4569"
         });
 
@@ -213,7 +224,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const issueData = {
         ...req.body,
         jurisdictionId: id,
-        citizenId: req.session?.user?.id || "anonymous"
+        citizenId: req.session?.user?.id || null
       };
       
       const issue = await storage.createIssue(issueData);

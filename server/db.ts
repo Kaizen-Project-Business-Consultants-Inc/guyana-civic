@@ -1,15 +1,41 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
+import mysql from "mysql2/promise";
+import { drizzle } from "drizzle-orm/mysql2";
 import * as schema from "../shared/schema.js";
 
-neonConfig.webSocketConstructor = ws;
+// Connection settings come from DATABASE_URL (mysql://user:password@host:3306/name)
+// or, when the password has characters that are awkward in a URL, from
+// DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_NAME.
+export function databaseOptions(): mysql.PoolOptions | null {
+  const url = process.env.DATABASE_URL?.trim();
+  if (url) return { uri: url };
 
-// Only initialize when DATABASE_URL is available (db-storage.ts imports this)
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  console.warn("DATABASE_URL not set - database features unavailable, using in-memory storage");
+  const user = process.env.DB_USER?.trim();
+  const database = process.env.DB_NAME?.trim();
+  if (!user || !database) return null;
+
+  return {
+    host: process.env.DB_HOST?.trim() || "localhost",
+    port: Number(process.env.DB_PORT) || 3306,
+    user,
+    password: process.env.DB_PASSWORD ?? "",
+    database,
+  };
 }
 
-export const pool = connectionString ? new Pool({ connectionString }) : null!;
-export const db = connectionString ? drizzle({ client: pool, schema }) : null!;
+const options = databaseOptions();
+
+export const isDatabaseConfigured = options !== null;
+
+if (!isDatabaseConfigured) {
+  console.warn("No database configured - using in-memory storage. Data will be lost on restart.");
+}
+
+// Shared hosting caps connections per account, so keep the pool small
+export const pool = options ? mysql.createPool({ ...options, connectionLimit: 5 }) : null!;
+
+// Stored times are UTC; keep CURRENT_TIMESTAMP defaults in step with that
+pool?.on("connection", (connection) => {
+  connection.query("SET time_zone = '+00:00'");
+});
+
+export const db = options ? drizzle(pool, { schema, mode: "default" }) : null!;

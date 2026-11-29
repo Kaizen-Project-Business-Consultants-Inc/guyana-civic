@@ -1,4 +1,5 @@
-import { eq, and, desc, asc, sql, ilike, or, lte, gte } from "drizzle-orm";
+import { eq, and, desc, asc } from "drizzle-orm";
+import type { AnyMySqlColumn, MySqlTable } from "drizzle-orm/mysql-core";
 import { db } from "./db.js";
 import {
   users,
@@ -43,6 +44,15 @@ import type { IStorage } from "./storage.js";
 import { randomUUID } from "crypto";
 
 export class DatabaseStorage implements IStorage {
+  // MySQL has no RETURNING, so a row is read back by id after each write
+  private async readBack<T extends MySqlTable & { id: AnyMySqlColumn }>(
+    table: T,
+    id: string
+  ): Promise<T["$inferSelect"] | undefined> {
+    const [row] = await db.select().from(table as MySqlTable).where(eq(table.id, id));
+    return row as T["$inferSelect"] | undefined;
+  }
+
   // User methods
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -56,20 +66,22 @@ export class DatabaseStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
-    const [user] = await db.insert(users).values({
+    await db.insert(users).values({
       id,
       ...insertUser,
       role: insertUser.role || "citizen",
       jurisdictionId: insertUser.jurisdictionId || null,
       isActive: insertUser.isActive ?? true,
       phone: insertUser.phone ?? null,
-    }).returning();
-    return user;
+    });
+    return (await this.readBack(users, id))!;
   }
 
   // Jurisdiction methods
   async listJurisdictions(): Promise<Jurisdiction[]> {
-    return db.select().from(jurisdictions).orderBy(asc(jurisdictions.id));
+    const rows = await db.select().from(jurisdictions);
+    // Natural order, so region-10 follows region-9 instead of region-1
+    return rows.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   }
 
   async getJurisdiction(id: string): Promise<Jurisdiction | undefined> {
@@ -106,7 +118,7 @@ export class DatabaseStorage implements IStorage {
   async createIssue(insertIssue: InsertIssue): Promise<Issue> {
     const id = randomUUID();
     const now = new Date();
-    const [issue] = await db.insert(issues).values({
+    await db.insert(issues).values({
       id,
       ...insertIssue,
       priority: insertIssue.priority || "medium",
@@ -115,8 +127,8 @@ export class DatabaseStorage implements IStorage {
       resolutionNotes: insertIssue.resolutionNotes || null,
       createdAt: now,
       updatedAt: now,
-    }).returning();
-    return issue;
+    });
+    return (await this.readBack(issues, id))!;
   }
 
   // Announcement methods
@@ -142,7 +154,7 @@ export class DatabaseStorage implements IStorage {
 
   async createEmployee(insertEmployee: InsertEmployee): Promise<Employee> {
     const id = randomUUID();
-    const [employee] = await db.insert(employees).values({
+    await db.insert(employees).values({
       id,
       ...insertEmployee,
       isActive: insertEmployee.isActive ?? true,
@@ -151,8 +163,8 @@ export class DatabaseStorage implements IStorage {
       employmentType: insertEmployee.employmentType || "salaried",
       hourlyRate: insertEmployee.hourlyRate || null,
       overtimeMultiplier: insertEmployee.overtimeMultiplier || "1.5",
-    }).returning();
-    return employee;
+    });
+    return (await this.readBack(employees, id))!;
   }
 
   // HR Dashboard methods
@@ -186,7 +198,7 @@ export class DatabaseStorage implements IStorage {
   async createTimesheet(insertTimesheet: InsertTimesheet): Promise<Timesheet> {
     const id = randomUUID();
     const now = new Date();
-    const [ts] = await db.insert(timesheets).values({
+    await db.insert(timesheets).values({
       id,
       ...insertTimesheet,
       totalHours: insertTimesheet.totalHours || "0.00",
@@ -201,16 +213,15 @@ export class DatabaseStorage implements IStorage {
       approvedById: insertTimesheet.approvedById || null,
       createdAt: now,
       updatedAt: now,
-    }).returning();
-    return ts;
+    });
+    return (await this.readBack(timesheets, id))!;
   }
 
   async updateTimesheet(id: string, updates: Partial<Timesheet>): Promise<Timesheet | undefined> {
-    const [updated] = await db.update(timesheets)
+    await db.update(timesheets)
       .set({ ...updates, updatedAt: new Date() })
-      .where(eq(timesheets.id, id))
-      .returning();
-    return updated;
+      .where(eq(timesheets.id, id));
+    return this.readBack(timesheets, id);
   }
 
   // Timesheet entries
@@ -222,7 +233,7 @@ export class DatabaseStorage implements IStorage {
 
   async createTimesheetEntry(insertEntry: InsertTimesheetEntry): Promise<TimesheetEntry> {
     const id = randomUUID();
-    const [entry] = await db.insert(timesheetEntries).values({
+    await db.insert(timesheetEntries).values({
       id,
       ...insertEntry,
       overtimeHours: insertEntry.overtimeHours || "0.00",
@@ -231,8 +242,8 @@ export class DatabaseStorage implements IStorage {
       costCenter: insertEntry.costCenter || null,
       notes: insertEntry.notes || null,
       createdAt: new Date(),
-    }).returning();
-    return entry;
+    });
+    return (await this.readBack(timesheetEntries, id))!;
   }
 
   // Paystub methods
@@ -245,7 +256,7 @@ export class DatabaseStorage implements IStorage {
 
   async createPaystub(insertPaystub: InsertPaystub): Promise<Paystub> {
     const id = randomUUID();
-    const [ps] = await db.insert(paystubs).values({
+    await db.insert(paystubs).values({
       id,
       ...insertPaystub,
       status: insertPaystub.status || "pending",
@@ -257,8 +268,8 @@ export class DatabaseStorage implements IStorage {
       healthcare: insertPaystub.healthcare || "0.00",
       otherDeductions: insertPaystub.otherDeductions || "0.00",
       createdAt: new Date(),
-    }).returning();
-    return ps;
+    });
+    return (await this.readBack(paystubs, id))!;
   }
 
   // Leave methods
@@ -273,22 +284,21 @@ export class DatabaseStorage implements IStorage {
 
   async createLeaveBalance(insertBalance: InsertLeaveBalance): Promise<LeaveBalance> {
     const id = randomUUID();
-    const [balance] = await db.insert(leaveBalances).values({
+    await db.insert(leaveBalances).values({
       id,
       ...insertBalance,
       usedHours: insertBalance.usedHours || "0.00",
       carryoverHours: insertBalance.carryoverHours || "0.00",
       updatedAt: new Date(),
-    }).returning();
-    return balance;
+    });
+    return (await this.readBack(leaveBalances, id))!;
   }
 
   async updateLeaveBalance(id: string, updates: Partial<LeaveBalance>): Promise<LeaveBalance | undefined> {
-    const [updated] = await db.update(leaveBalances)
+    await db.update(leaveBalances)
       .set({ ...updates, updatedAt: new Date() })
-      .where(eq(leaveBalances.id, id))
-      .returning();
-    return updated;
+      .where(eq(leaveBalances.id, id));
+    return this.readBack(leaveBalances, id);
   }
 
   async listLeaveRequests(employeeId: string, limit = 10): Promise<LeaveRequest[]> {
@@ -301,7 +311,7 @@ export class DatabaseStorage implements IStorage {
   async createLeaveRequest(insertRequest: InsertLeaveRequest): Promise<LeaveRequest> {
     const id = randomUUID();
     const now = new Date();
-    const [request] = await db.insert(leaveRequests).values({
+    await db.insert(leaveRequests).values({
       id,
       ...insertRequest,
       status: insertRequest.status || "pending",
@@ -311,8 +321,8 @@ export class DatabaseStorage implements IStorage {
       comments: insertRequest.comments || null,
       createdAt: now,
       updatedAt: now,
-    }).returning();
-    return request;
+    });
+    return (await this.readBack(leaveRequests, id))!;
   }
 
   // Manager/approval methods
@@ -499,7 +509,7 @@ export class DatabaseStorage implements IStorage {
       projectCode = await this.generateProjectCode(insertProject.jurisdictionId);
     }
 
-    const [project] = await db.insert(projects).values({
+    await db.insert(projects).values({
       id,
       ...insertProject,
       code: projectCode,
@@ -507,8 +517,8 @@ export class DatabaseStorage implements IStorage {
       active: insertProject.active ?? true,
       createdAt: now,
       updatedAt: now,
-    }).returning();
-    return project;
+    });
+    return (await this.readBack(projects, id))!;
   }
 
   async generateProjectCode(jurisdictionId: string): Promise<string> {
@@ -527,11 +537,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateProject(id: string, updates: Partial<Project>): Promise<Project | undefined> {
-    const [updated] = await db.update(projects)
+    await db.update(projects)
       .set({ ...updates, updatedAt: new Date() })
-      .where(eq(projects.id, id))
-      .returning();
-    return updated;
+      .where(eq(projects.id, id));
+    return this.readBack(projects, id);
   }
 
   // Enhanced timesheet management
@@ -546,14 +555,14 @@ export class DatabaseStorage implements IStorage {
     const overtimeHours = Math.max(0, totalHours - 40).toFixed(2);
     const regularHours = Math.min(totalHours, 40).toFixed(2);
 
-    const [updated] = await db.update(timesheets).set({
+    await db.update(timesheets).set({
       status: "submitted",
       submittedAt: new Date(),
       regularHours,
       overtimeHours,
       updatedAt: new Date(),
-    }).where(eq(timesheets.id, id)).returning();
-    return updated;
+    }).where(eq(timesheets.id, id));
+    return this.readBack(timesheets, id);
   }
 
   async approveTimesheet(id: string, approverId: string, comments?: string): Promise<Timesheet | undefined> {
@@ -564,15 +573,15 @@ export class DatabaseStorage implements IStorage {
     const approverEmployee = await this.getEmployeeByUserId(approverId);
     if (!employee || !approverEmployee || employee.managerId !== approverEmployee.id) return undefined;
 
-    const [updated] = await db.update(timesheets).set({
+    await db.update(timesheets).set({
       status: "approved",
       approvedAt: new Date(),
       approvedById: approverId,
       managerComments: comments || null,
       locked: true,
       updatedAt: new Date(),
-    }).where(eq(timesheets.id, id)).returning();
-    return updated;
+    }).where(eq(timesheets.id, id));
+    return this.readBack(timesheets, id);
   }
 
   async rejectTimesheet(id: string, approverId: string, comments: string): Promise<Timesheet | undefined> {
@@ -583,14 +592,14 @@ export class DatabaseStorage implements IStorage {
     const approverEmployee = await this.getEmployeeByUserId(approverId);
     if (!employee || !approverEmployee || employee.managerId !== approverEmployee.id) return undefined;
 
-    const [updated] = await db.update(timesheets).set({
+    await db.update(timesheets).set({
       status: "rejected",
       approvedAt: new Date(),
       approvedById: approverId,
       managerComments: comments,
       updatedAt: new Date(),
-    }).where(eq(timesheets.id, id)).returning();
-    return updated;
+    }).where(eq(timesheets.id, id));
+    return this.readBack(timesheets, id);
   }
 
   async listManagedTimesheets(managerId: string, status?: "submitted" | "approved" | "rejected"): Promise<Timesheet[]> {
