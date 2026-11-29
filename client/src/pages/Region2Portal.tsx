@@ -7,41 +7,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import ServiceCard from '../components/ServiceCard';
 import DashboardWidget from '../components/DashboardWidget';
-import ProjectTable from '../components/ProjectTable';
 import FeedbackForm from '../components/FeedbackForm';
 
-// Types for our API
-interface Project {
-  id: string;
+// What the public project list returns: no ids, budgets or staff details
+interface PublicProject {
   name: string;
   description: string;
-  status: 'planning' | 'approved' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled';
-  progressPercentage: number;
   category: string;
-  priority: string;
-  scope: string;
-  fundingSource: string;
-  budgetAllocated: number;
-  budgetSpent: number;
-  currency: string;
-  plannedStartDate: string;
-  plannedEndDate: string;
-  isPublic: boolean;
-  createdAt: string;
-  updatedAt: string;
+  status: string;
+  jurisdictionId: string;
 }
 
-interface ProjectListResponse {
-  projects: Project[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-// API function to fetch projects for Region 2
-const fetchRegion2Projects = async (): Promise<ProjectListResponse> => {
-  const response = await fetch('/api/projects?jurisdictionId=region-2');
+// API function to fetch the public projects for Region 2
+const fetchRegion2Projects = async (): Promise<PublicProject[]> => {
+  const response = await fetch('/api/projects/public?jurisdictionId=region-2');
   if (!response.ok) throw new Error('Failed to fetch projects');
   return response.json();
 };
@@ -386,8 +365,21 @@ const Region2Portal = () => {
                   <AlertCircle className="h-8 w-8 mx-auto mb-2" />
                   <p>Failed to load projects</p>
                 </div>
-              ) : projectsData?.projects && projectsData.projects.length > 0 ? (
-                <ProjectTable projects={projectsData.projects} />
+              ) : projectsData && projectsData.length > 0 ? (
+                <ul className="space-y-3">
+                  {projectsData.map((project, index) => (
+                    <li key={index} className="p-3 border rounded-lg bg-card">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-medium">{project.name}</h3>
+                        <span className="shrink-0 text-sm font-medium text-muted-foreground">{project.status}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground capitalize">{project.category.replace(/_/g, ' ')}</p>
+                      {project.description && (
+                        <p className="text-sm mt-1">{project.description}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <div className="text-center text-muted-foreground py-4">
                   <p>No active projects found</p>

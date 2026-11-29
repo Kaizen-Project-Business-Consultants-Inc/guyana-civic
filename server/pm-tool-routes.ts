@@ -1,4 +1,7 @@
 import type { Express } from "express";
+import { randomUUID } from "crypto";
+import { isDatabaseConfigured } from "./db.js";
+import { recordStore, type RecordStore } from "./record-store.js";
 
 // Authentication middleware (reuse from main app)
 const requireAuth = (req: any, res: any, next: any) => {
@@ -123,30 +126,35 @@ interface ScheduleHistoryEntry {
 }
 
 // =============================================
-// IN-MEMORY STORAGE
+// STORAGE
 // =============================================
 
-const schedules = new Map<string, ProjectSchedule>();
-const phases = new Map<string, SchedulePhase>();
-const tasks = new Map<string, ScheduleTask>();
-const templates = new Map<string, ScheduleTemplate>();
-const checklistTemplates = new Map<string, PMChecklistTemplate>();
-const history = new Map<string, ScheduleHistoryEntry>();
+const schedules = recordStore<ProjectSchedule>("schedules");
+const phases = recordStore<SchedulePhase>("schedule_phases");
+const tasks = recordStore<ScheduleTask>("schedule_tasks");
+const templates = recordStore<ScheduleTemplate>("schedule_templates");
+const checklistTemplates = recordStore<PMChecklistTemplate>("checklist_templates");
+const history = recordStore<ScheduleHistoryEntry>("schedule_history");
 
-let idCounter = Date.now();
 function nextId(prefix: string) {
-  return `${prefix}-${++idCounter}`;
+  return `${prefix}-${randomUUID()}`;
 }
 
 // =============================================
-// SEED DATA
+// BUILT-IN TEMPLATES
 // =============================================
 
-function seedData() {
+// Starter schedule and checklist templates. Added once; an existing copy is
+// left alone so edits made later are not overwritten.
+async function addBuiltInTemplates() {
   const now = '2024-01-01T00:00:00Z';
 
+  const addIfMissing = async <T>(store: RecordStore<T>, id: string, value: T) => {
+    if (!(await store.get(id))) await store.set(id, value);
+  };
+
   // Templates
-  templates.set('building-construction', {
+  await addIfMissing(templates, 'building-construction', {
     id: 'building-construction',
     name: 'Building Construction',
     description: 'Complete template for community centers, schools, and public buildings',
@@ -194,7 +202,7 @@ function seedData() {
   });
 
   // Checklist templates
-  checklistTemplates.set('meeting-checklist', {
+  await addIfMissing(checklistTemplates, 'meeting-checklist', {
     id: 'meeting-checklist',
     taskType: 'meeting',
     taskKeywords: ['meeting', 'stakeholder', 'discussion', 'conference'],
@@ -211,7 +219,7 @@ function seedData() {
     updatedAt: now,
   });
 
-  checklistTemplates.set('survey-checklist', {
+  await addIfMissing(checklistTemplates, 'survey-checklist', {
     id: 'survey-checklist',
     taskType: 'survey',
     taskKeywords: ['survey', 'site', 'assessment', 'inspection'],
@@ -229,17 +237,15 @@ function seedData() {
   });
 }
 
-seedData();
-
 // =============================================
 // HELPERS
 // =============================================
 
-function getBySchedule<T extends { scheduleId: string }>(store: Map<string, T>, scheduleId: string): T[] {
-  return Array.from(store.values()).filter(item => item.scheduleId === scheduleId);
+async function getBySchedule<T extends { scheduleId: string }>(store: RecordStore<T>, scheduleId: string): Promise<T[]> {
+  return (await store.values()).filter(item => item.scheduleId === scheduleId);
 }
 
-function addHistory(scheduleId: string, action: string, entityType: string, entityId: string, oldValues: any, newValues: any, summary: string, userId: string) {
+async function addHistory(scheduleId: string, action: string, entityType: string, entityId: string, oldValues: any, newValues: any, summary: string, userId: string) {
   const entry: ScheduleHistoryEntry = {
     id: nextId('history'),
     scheduleId,
@@ -252,7 +258,7 @@ function addHistory(scheduleId: string, action: string, entityType: string, enti
     changedBy: userId,
     changedAt: new Date().toISOString(),
   };
-  history.set(entry.id, entry);
+  await history.set(entry.id, entry);
 }
 
 // =============================================
@@ -261,6 +267,9 @@ function addHistory(scheduleId: string, action: string, entityType: string, enti
 
 export function registerPMToolRoutes(app: Express) {
 
+  // Runs here, not at import, so the database tables already exist
+  addBuiltInTemplates().catch((err) => console.error("Could not add the built-in schedule templates:", err));
+
   // =============================================
   // PROJECT SCHEDULE MANAGEMENT
   // =============================================
@@ -268,7 +277,7 @@ export function registerPMToolRoutes(app: Express) {
   // Get all schedules for a project
   app.get("/api/projects/:projectId/schedules", requireAuth, requirePM, async (req, res) => {
     try {
-      const projectSchedules = Array.from(schedules.values())
+      const projectSchedules = (await schedules.values())
         .filter(s => s.projectId === req.params.projectId);
       res.json(projectSchedules);
     } catch (error) {
@@ -280,7 +289,7 @@ export function registerPMToolRoutes(app: Express) {
   // Get current schedule for a project
   app.get("/api/projects/:projectId/schedules/current", requireAuth, requirePM, async (req, res) => {
     try {
-      const projectSchedules = Array.from(schedules.values())
+      const projectSchedules = (await schedules.values())
         .filter(s => s.projectId === req.params.projectId && s.isCurrent)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
@@ -301,7 +310,7 @@ export function registerPMToolRoutes(app: Express) {
       const { templateId, name, description, selectedPhases, selectedDocuments } = req.body;
       const now = new Date().toISOString();
 
-      const template = templateId ? templates.get(templateId) : undefined;
+      const template = templateId ? await templates.get(templateId) : undefined;
 
       const newSchedule: ProjectSchedule = {
         id: nextId('schedule'),
@@ -325,12 +334,14 @@ export function registerPMToolRoutes(app: Express) {
       };
 
       // Mark other schedules for this project as not current
-      for (const s of schedules.values()) {
-        if (s.projectId === projectId) s.isCurrent = false;
+      for (const s of await schedules.values()) {
+        if (s.projectId === projectId && s.isCurrent) {
+          await schedules.set(s.id, { ...s, isCurrent: false });
+        }
       }
 
-      schedules.set(newSchedule.id, newSchedule);
-      addHistory(newSchedule.id, 'created', 'schedule', newSchedule.id, null, { name: newSchedule.name, status: 'draft' }, `Schedule created${template ? ` from ${template.name} template` : ''}`, req.user!.id);
+      await schedules.set(newSchedule.id, newSchedule);
+      await addHistory(newSchedule.id, 'created', 'schedule', newSchedule.id, null, { name: newSchedule.name, status: 'draft' }, `Schedule created${template ? ` from ${template.name} template` : ''}`, req.user!.id);
 
       res.status(201).json(newSchedule);
     } catch (error) {
@@ -342,7 +353,7 @@ export function registerPMToolRoutes(app: Express) {
   // Update schedule
   app.put("/api/projects/:projectId/schedules/:scheduleId", requireAuth, requirePM, async (req, res) => {
     try {
-      const existing = schedules.get(req.params.scheduleId);
+      const existing = await schedules.get(req.params.scheduleId);
       if (!existing) return res.status(404).json({ error: "Schedule not found" });
 
       const oldValues = { status: existing.status, name: existing.name };
@@ -356,8 +367,8 @@ export function registerPMToolRoutes(app: Express) {
         updatedAt: new Date().toISOString(),
       };
 
-      schedules.set(updated.id, updated);
-      addHistory(updated.id, 'updated', 'schedule', updated.id, oldValues, req.body, 'Schedule updated', req.user!.id);
+      await schedules.set(updated.id, updated);
+      await addHistory(updated.id, 'updated', 'schedule', updated.id, oldValues, req.body, 'Schedule updated', req.user!.id);
 
       res.json(updated);
     } catch (error) {
@@ -370,14 +381,14 @@ export function registerPMToolRoutes(app: Express) {
   app.delete("/api/projects/:projectId/schedules/current", requireAuth, requirePM, async (req, res) => {
     try {
       const { projectId } = req.params;
-      const toDelete = Array.from(schedules.entries())
-        .filter(([_, s]) => s.projectId === projectId && s.isCurrent);
+      const toDelete = (await schedules.values())
+        .filter(s => s.projectId === projectId && s.isCurrent);
 
-      for (const [id] of toDelete) {
-        schedules.delete(id);
+      for (const { id } of toDelete) {
+        await schedules.delete(id);
         // Clean up related phases and tasks
-        for (const [pid, p] of phases) { if (p.scheduleId === id) phases.delete(pid); }
-        for (const [tid, t] of tasks) { if (t.scheduleId === id) tasks.delete(tid); }
+        for (const p of await getBySchedule(phases, id)) await phases.delete(p.id);
+        for (const t of await getBySchedule(tasks, id)) await tasks.delete(t.id);
       }
 
       res.json({ message: 'Schedule deleted successfully' });
@@ -393,7 +404,7 @@ export function registerPMToolRoutes(app: Express) {
       const { scheduleId } = req.params;
       const { selectedPhases, selectedDocuments, currentSchedule } = req.body;
 
-      const existing = schedules.get(scheduleId) || currentSchedule;
+      const existing = (await schedules.get(scheduleId)) || currentSchedule;
       if (!existing) return res.status(404).json({ error: "Schedule not found" });
 
       const mergedPhases = [...(existing.selectedPhases || []), ...selectedPhases];
@@ -408,7 +419,7 @@ export function registerPMToolRoutes(app: Express) {
         totalDurationDays: (existing.totalDurationDays || 0) + selectedPhases.reduce((sum: number, phase: any) => sum + (phase.estimatedDays || 0), 0),
       };
 
-      schedules.set(updated.id, updated);
+      await schedules.set(updated.id, updated);
       res.json(updated);
     } catch (error) {
       console.error("Error adding phases to schedule:", error);
@@ -423,10 +434,10 @@ export function registerPMToolRoutes(app: Express) {
   app.get("/api/schedules/:scheduleId/phases", requireAuth, requirePM, async (req, res) => {
     try {
       const scheduleId = req.params.scheduleId;
-      let schedulePhases = getBySchedule(phases, scheduleId);
+      let schedulePhases = await getBySchedule(phases, scheduleId);
 
-      // If no phases stored yet, seed defaults for this schedule
-      if (schedulePhases.length === 0) {
+      // Local development only: show sample phases for a schedule that has none
+      if (schedulePhases.length === 0 && !isDatabaseConfigured) {
         const now = new Date().toISOString();
         const defaults: SchedulePhase[] = [
           {
@@ -451,7 +462,7 @@ export function registerPMToolRoutes(app: Express) {
             createdAt: now, updatedAt: now,
           },
         ];
-        for (const p of defaults) phases.set(p.id, p);
+        for (const p of defaults) await phases.set(p.id, p);
         schedulePhases = defaults;
       }
 
@@ -469,10 +480,10 @@ export function registerPMToolRoutes(app: Express) {
   app.get("/api/schedules/:scheduleId/tasks", requireAuth, requirePM, async (req, res) => {
     try {
       const scheduleId = req.params.scheduleId;
-      let scheduleTasks = getBySchedule(tasks, scheduleId);
+      let scheduleTasks = await getBySchedule(tasks, scheduleId);
 
-      // If no tasks stored yet, seed defaults
-      if (scheduleTasks.length === 0) {
+      // Local development only: show sample tasks for a schedule that has none
+      if (scheduleTasks.length === 0 && !isDatabaseConfigured) {
         const now = new Date().toISOString();
         const userId = req.user!.id;
         const defaults: ScheduleTask[] = [
@@ -527,7 +538,7 @@ export function registerPMToolRoutes(app: Express) {
             createdAt: now, updatedAt: now,
           },
         ];
-        for (const t of defaults) tasks.set(t.id, t);
+        for (const t of defaults) await tasks.set(t.id, t);
         scheduleTasks = defaults;
       }
 
@@ -542,7 +553,7 @@ export function registerPMToolRoutes(app: Express) {
   app.put("/api/schedules/:scheduleId/tasks/:taskId", requireAuth, requirePM, async (req, res) => {
     try {
       const { scheduleId, taskId } = req.params;
-      const existing = tasks.get(taskId);
+      const existing = await tasks.get(taskId);
 
       const base: ScheduleTask = existing || {
         id: taskId, scheduleId, phaseId: `phase-${scheduleId}-1`,
@@ -560,8 +571,8 @@ export function registerPMToolRoutes(app: Express) {
         updatedAt: new Date().toISOString(),
       };
 
-      tasks.set(taskId, updated);
-      addHistory(scheduleId, 'task_updated', 'task', taskId, existing ? { status: existing.status } : null, { status: updated.status }, `Task "${updated.name}" updated`, req.user!.id);
+      await tasks.set(taskId, updated);
+      await addHistory(scheduleId, 'task_updated', 'task', taskId, existing ? { status: existing.status } : null, { status: updated.status }, `Task "${updated.name}" updated`, req.user!.id);
 
       res.json(updated);
     } catch (error) {
@@ -576,7 +587,7 @@ export function registerPMToolRoutes(app: Express) {
       const { scheduleId, parentTaskId } = req.params;
       const { name, description, estimatedHours } = req.body;
 
-      const parent = tasks.get(parentTaskId);
+      const parent = await tasks.get(parentTaskId);
       const now = new Date().toISOString();
 
       const newSubtask: ScheduleTask = {
@@ -598,8 +609,8 @@ export function registerPMToolRoutes(app: Express) {
         updatedAt: now,
       };
 
-      tasks.set(newSubtask.id, newSubtask);
-      addHistory(scheduleId, 'task_added', 'task', newSubtask.id, null, { name: newSubtask.name }, `Subtask "${newSubtask.name}" added`, req.user!.id);
+      await tasks.set(newSubtask.id, newSubtask);
+      await addHistory(scheduleId, 'task_added', 'task', newSubtask.id, null, { name: newSubtask.name }, `Subtask "${newSubtask.name}" added`, req.user!.id);
 
       res.status(201).json(newSubtask);
     } catch (error) {
@@ -614,14 +625,16 @@ export function registerPMToolRoutes(app: Express) {
       const { scheduleId } = req.params;
       const { tasks: taskList } = req.body;
 
-      // Clear existing tasks for this schedule
-      for (const [id, t] of tasks) {
-        if (t.scheduleId === scheduleId) tasks.delete(id);
+      if (!Array.isArray(taskList) || taskList.some((task: any) => typeof task?.id !== "string" || !task.id)) {
+        return res.status(400).json({ error: "Invalid task data" });
       }
+
+      // Clear existing tasks for this schedule
+      for (const t of await getBySchedule(tasks, scheduleId)) await tasks.delete(t.id);
 
       // Store new tasks
       for (const task of taskList) {
-        tasks.set(task.id, { ...task, scheduleId });
+        await tasks.set(task.id, { ...task, scheduleId });
       }
 
       res.json({ success: true, message: 'Tasks saved successfully', taskCount: taskList.length });
@@ -637,7 +650,7 @@ export function registerPMToolRoutes(app: Express) {
 
   app.get("/api/schedule-templates", requireAuth, requirePM, async (req, res) => {
     try {
-      const allTemplates = Array.from(templates.values()).filter(t => t.isActive);
+      const allTemplates = (await templates.values()).filter(t => t.isActive);
       res.json(allTemplates);
     } catch (error) {
       console.error("Error fetching schedule templates:", error);
@@ -651,7 +664,7 @@ export function registerPMToolRoutes(app: Express) {
 
   app.get("/api/pm-checklist-templates", requireAuth, requirePM, async (req, res) => {
     try {
-      const allChecklists = Array.from(checklistTemplates.values()).filter(c => c.isActive);
+      const allChecklists = (await checklistTemplates.values()).filter(c => c.isActive);
       res.json(allChecklists);
     } catch (error) {
       console.error("Error fetching PM checklist templates:", error);
@@ -664,7 +677,7 @@ export function registerPMToolRoutes(app: Express) {
       const { taskType } = req.params;
 
       // Find matching checklist by taskType or keywords
-      const match = Array.from(checklistTemplates.values()).find(c =>
+      const match = (await checklistTemplates.values()).find(c =>
         c.taskType === taskType || c.taskKeywords.some(kw => taskType.toLowerCase().includes(kw))
       );
 
@@ -697,7 +710,7 @@ export function registerPMToolRoutes(app: Express) {
 
   app.get("/api/schedules/:scheduleId/history", requireAuth, requirePM, async (req, res) => {
     try {
-      const scheduleHistory = Array.from(history.values())
+      const scheduleHistory = (await history.values())
         .filter(h => h.scheduleId === req.params.scheduleId)
         .sort((a, b) => b.changedAt.localeCompare(a.changedAt));
       res.json(scheduleHistory);

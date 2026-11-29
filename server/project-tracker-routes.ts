@@ -1,4 +1,7 @@
 import type { Express } from "express";
+import { randomUUID } from "crypto";
+import { isDatabaseConfigured } from "./db.js";
+import { recordStore } from "./record-store.js";
 import {
   Project,
   CreateProjectRequest,
@@ -27,22 +30,29 @@ const requireStaff = (req: any, res: any, next: any) => {
   next();
 };
 
+// Anyone on the staff side may read internal project records
+const requireProjectViewer = (req: any, res: any, next: any) => {
+  if (!req.user || !["staff", "pm", "rdc_manager", "minister", "admin", "super_admin"].includes(req.user.role)) {
+    return res.status(403).json({ error: "Staff access required" });
+  }
+  next();
+};
+
 // =============================================
-// IN-MEMORY STORAGE
+// STORAGE
 // =============================================
 
-const projects = new Map<string, Project>();
-const milestones = new Map<string, ProjectMilestone>();
-const citizenUpdates = new Map<string, ProjectCitizenUpdate>();
-const feedback = new Map<string, ProjectFeedback>();
+const projects = recordStore<Project>("projects");
+const milestones = recordStore<ProjectMilestone>("project_milestones");
+const citizenUpdates = recordStore<ProjectCitizenUpdate>("project_updates");
+const feedback = recordStore<ProjectFeedback>("project_feedback");
 
-let idCounter = Date.now();
 function nextId(prefix: string) {
-  return `${prefix}-${++idCounter}`;
+  return `${prefix}-${randomUUID()}`;
 }
 
-// Seed data
-function seedData() {
+// Sample projects for local development. Never loaded into a real database.
+async function seedSampleData() {
   const seedProjects: Project[] = [
     {
       id: 'proj-1',
@@ -244,7 +254,7 @@ function seedData() {
   ];
 
   for (const p of seedProjects) {
-    projects.set(p.id, p);
+    await projects.set(p.id, p);
   }
 
   // Seed milestones
@@ -275,11 +285,11 @@ function seedData() {
   ];
 
   for (const m of seedMilestones) {
-    milestones.set(m.id, m);
+    await milestones.set(m.id, m);
   }
 
   // Seed citizen updates
-  citizenUpdates.set('update-1', {
+  await citizenUpdates.set('update-1', {
     id: 'update-1',
     projectId: 'proj-1',
     title: 'Road Construction Progress Update',
@@ -291,7 +301,9 @@ function seedData() {
   });
 }
 
-seedData();
+if (!isDatabaseConfigured) {
+  void seedSampleData();
+}
 
 // =============================================
 // HELPERS
@@ -360,6 +372,28 @@ function buildSummary(projectList: Project[]): ProjectSummary {
   };
 }
 
+// What the public may see of a project: no ids, budgets, dates or staff
+function toPublicProject(p: Project) {
+  let status = "Planned";
+  if (p.status === "completed") status = "Completed";
+  else if (p.status === "cancelled") status = "Cancelled";
+  else if (p.status === "on_hold") status = "On hold";
+  else if (new Date(p.plannedEndDate) < new Date()) status = "Delayed";
+  else if (p.status === "in_progress") status = "Underway";
+
+  return {
+    name: p.name,
+    description: p.publicDescription || p.description,
+    category: p.category,
+    status,
+    jurisdictionId: p.jurisdictionId,
+  };
+}
+
+const MAX_FEEDBACK_TITLE = 150;
+const MAX_FEEDBACK_CONTENT = 2000;
+const FEEDBACK_TYPES = ["complaint", "suggestion", "praise", "question"];
+
 // =============================================
 // ROUTES
 // =============================================
@@ -367,7 +401,25 @@ function buildSummary(projectList: Project[]): ProjectSummary {
 export function registerProjectTrackerRoutes(app: Express) {
 
   // Get all projects with filters
-  app.get("/api/projects", async (req, res) => {
+  // Public project list. Registered before /api/projects/:id so "public" is not read as an id.
+  app.get("/api/projects/public", async (req, res) => {
+    try {
+      const jurisdictionId = req.query.jurisdictionId as string;
+      let publicProjects = (await projects.values()).filter(p => p.isPublic);
+      if (jurisdictionId) {
+        publicProjects = publicProjects.filter(p =>
+          p.jurisdictionId === jurisdictionId ||
+          p.jurisdictions?.some(pj => pj.jurisdictionId === jurisdictionId)
+        );
+      }
+      res.json(publicProjects.map(toPublicProject));
+    } catch (error) {
+      console.error("Error fetching public projects:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/projects", requireAuth, requireProjectViewer, async (req, res) => {
     try {
       let jurisdictionIds: string[] | undefined;
       if (req.query.jurisdictionId) {
@@ -393,7 +445,7 @@ export function registerProjectTrackerRoutes(app: Express) {
         sortOrder: (req.query.sortOrder as any) || 'desc',
       };
 
-      const allProjects = Array.from(projects.values());
+      const allProjects = await projects.values();
       const filtered = applyFilters(allProjects, filters);
 
       const page = filters.page || 1;
@@ -417,9 +469,9 @@ export function registerProjectTrackerRoutes(app: Express) {
   });
 
   // Get single project
-  app.get("/api/projects/:id", async (req, res) => {
+  app.get("/api/projects/:id", requireAuth, requireProjectViewer, async (req, res) => {
     try {
-      const project = projects.get(req.params.id);
+      const project = await projects.get(req.params.id);
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
       }
@@ -470,7 +522,7 @@ export function registerProjectTrackerRoutes(app: Express) {
         updatedAt: now,
       };
 
-      projects.set(id, newProject);
+      await projects.set(id, newProject);
       res.status(201).json(newProject);
     } catch (error) {
       console.error("Error creating project:", error);
@@ -481,7 +533,7 @@ export function registerProjectTrackerRoutes(app: Express) {
   // Update project
   app.put("/api/projects/:id", requireAuth, requireStaff, async (req, res) => {
     try {
-      const existing = projects.get(req.params.id);
+      const existing = await projects.get(req.params.id);
       if (!existing) {
         return res.status(404).json({ error: "Project not found" });
       }
@@ -496,7 +548,7 @@ export function registerProjectTrackerRoutes(app: Express) {
         updatedAt: new Date().toISOString(),
       };
 
-      projects.set(updated.id, updated);
+      await projects.set(updated.id, updated);
       res.json(updated);
     } catch (error) {
       console.error("Error updating project:", error);
@@ -507,7 +559,7 @@ export function registerProjectTrackerRoutes(app: Express) {
   // Delete project
   app.delete("/api/projects/:id", requireAuth, requireStaff, async (req, res) => {
     try {
-      const existed = projects.delete(req.params.id);
+      const existed = await projects.delete(req.params.id);
       if (!existed) {
         return res.status(404).json({ error: "Project not found" });
       }
@@ -522,9 +574,9 @@ export function registerProjectTrackerRoutes(app: Express) {
   // MILESTONES
   // =============================================
 
-  app.get("/api/projects/:id/milestones", async (req, res) => {
+  app.get("/api/projects/:id/milestones", requireAuth, requireProjectViewer, async (req, res) => {
     try {
-      const projectMilestones = Array.from(milestones.values())
+      const projectMilestones = (await milestones.values())
         .filter(m => m.projectId === req.params.id);
       res.json(projectMilestones);
     } catch (error) {
@@ -548,7 +600,7 @@ export function registerProjectTrackerRoutes(app: Express) {
         createdAt: now,
         updatedAt: now,
       };
-      milestones.set(milestone.id, milestone);
+      await milestones.set(milestone.id, milestone);
       res.status(201).json(milestone);
     } catch (error) {
       console.error("Error creating milestone:", error);
@@ -558,7 +610,7 @@ export function registerProjectTrackerRoutes(app: Express) {
 
   app.put("/api/milestones/:id", requireAuth, requireStaff, async (req, res) => {
     try {
-      const existing = milestones.get(req.params.id);
+      const existing = await milestones.get(req.params.id);
       if (!existing) return res.status(404).json({ error: "Milestone not found" });
 
       const updated: ProjectMilestone = {
@@ -572,29 +624,11 @@ export function registerProjectTrackerRoutes(app: Express) {
         updated.completedDate = new Date().toISOString();
         updated.progressPercentage = 100;
       }
-      milestones.set(updated.id, updated);
+      await milestones.set(updated.id, updated);
       res.json(updated);
     } catch (error) {
       console.error("Error updating milestone:", error);
       res.status(400).json({ error: "Invalid milestone data" });
-    }
-  });
-
-  // =============================================
-  // PUBLIC PROJECT DASHBOARD
-  // =============================================
-
-  app.get("/api/projects/public", async (req, res) => {
-    try {
-      const jurisdictionId = req.query.jurisdictionId as string;
-      let publicProjects = Array.from(projects.values()).filter(p => p.isPublic);
-      if (jurisdictionId) {
-        publicProjects = publicProjects.filter(p => p.jurisdictionId === jurisdictionId);
-      }
-      res.json(publicProjects);
-    } catch (error) {
-      console.error("Error fetching public projects:", error);
-      res.status(500).json({ error: "Internal server error" });
     }
   });
 
@@ -605,7 +639,7 @@ export function registerProjectTrackerRoutes(app: Express) {
   app.get("/api/projects/reports/summary", requireAuth, requireStaff, async (req, res) => {
     try {
       const jurisdictionId = req.query.jurisdictionId as string;
-      let projectList = Array.from(projects.values());
+      let projectList = await projects.values();
       if (jurisdictionId) {
         projectList = projectList.filter(p => p.jurisdictionId === jurisdictionId);
       }
@@ -620,10 +654,15 @@ export function registerProjectTrackerRoutes(app: Express) {
   // CITIZEN ENGAGEMENT
   // =============================================
 
+  // Public: only updates marked public, and only for public projects
   app.get("/api/projects/:id/updates", async (req, res) => {
     try {
-      const updates = Array.from(citizenUpdates.values())
-        .filter(u => u.projectId === req.params.id);
+      const project = await projects.get(req.params.id);
+      if (!project || !project.isPublic) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      const updates = (await citizenUpdates.values())
+        .filter(u => u.projectId === req.params.id && u.isPublic);
       res.json(updates);
     } catch (error) {
       console.error("Error fetching project updates:", error);
@@ -644,7 +683,7 @@ export function registerProjectTrackerRoutes(app: Express) {
         createdBy: req.user!.id,
         createdAt: new Date().toISOString(),
       };
-      citizenUpdates.set(update.id, update);
+      await citizenUpdates.set(update.id, update);
       res.status(201).json(update);
     } catch (error) {
       console.error("Error creating project update:", error);
@@ -652,22 +691,34 @@ export function registerProjectTrackerRoutes(app: Express) {
     }
   });
 
+  // Public: citizens may leave feedback on a public project
   app.post("/api/projects/:id/feedback", async (req, res) => {
     try {
-      const d = req.body;
+      const project = await projects.get(req.params.id);
+      if (!project || !project.isPublic) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      const d = req.body || {};
+      const title = typeof d.title === "string" ? d.title.trim() : "";
+      const content = typeof d.content === "string" ? d.content.trim() : "";
+      if (!title || !content || title.length > MAX_FEEDBACK_TITLE || content.length > MAX_FEEDBACK_CONTENT || !FEEDBACK_TYPES.includes(d.feedbackType)) {
+        return res.status(400).json({ error: "Invalid feedback data" });
+      }
+
       const now = new Date().toISOString();
       const newFeedback: ProjectFeedback = {
         id: nextId('feedback'),
         projectId: req.params.id,
-        citizenId: d.citizenId,
+        citizenId: (req as any).session?.user?.id,
         feedbackType: d.feedbackType,
-        title: d.title,
-        content: d.content,
+        title,
+        content,
         status: 'new',
         createdAt: now,
         updatedAt: now,
       };
-      feedback.set(newFeedback.id, newFeedback);
+      await feedback.set(newFeedback.id, newFeedback);
       res.status(201).json(newFeedback);
     } catch (error) {
       console.error("Error creating project feedback:", error);
@@ -675,9 +726,9 @@ export function registerProjectTrackerRoutes(app: Express) {
     }
   });
 
-  app.get("/api/projects/:id/feedback", async (req, res) => {
+  app.get("/api/projects/:id/feedback", requireAuth, requireProjectViewer, async (req, res) => {
     try {
-      const projectFeedback = Array.from(feedback.values())
+      const projectFeedback = (await feedback.values())
         .filter(f => f.projectId === req.params.id);
       res.json(projectFeedback);
     } catch (error) {

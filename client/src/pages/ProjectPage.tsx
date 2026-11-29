@@ -145,7 +145,17 @@ export default function ProjectPage({ projectId }: ProjectPageProps) {
         const response = await fetch(`/api/projects/${projectId}`, {
           credentials: 'include'
         });
-        
+
+        // Project pages are staff-only: send signed-out visitors to the login page
+        if (response.status === 401) {
+          window.location.assign('/login');
+          return;
+        }
+        if (response.status === 403) {
+          window.location.assign('/unauthorized');
+          return;
+        }
+
         if (!response.ok) {
           throw new Error('Failed to fetch project');
         }

@@ -1,4 +1,4 @@
-import { mysqlTable, text, varchar, timestamp, datetime, int, boolean, mysqlEnum, decimal, date } from "drizzle-orm/mysql-core";
+import { mysqlTable, text, mediumtext, varchar, timestamp, datetime, int, serial, boolean, mysqlEnum, decimal, date, primaryKey } from "drizzle-orm/mysql-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -179,6 +179,16 @@ export const leaveRequests = mysqlTable("leave_requests", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+// Project-management records (tracked projects, schedules, risks, notifications
+// and so on), stored as one JSON document per row. See server/record-store.ts.
+export const pmRecords = mysqlTable("pm_records", {
+  collection: varchar("collection", { length: 64 }).notNull(),
+  id: varchar("id", { length: 128 }).notNull(),
+  data: mediumtext("data").notNull(),
+  seq: serial("seq"), // insertion order
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, (table) => [primaryKey({ columns: [table.collection, table.id] })]);
 
 // Insert schemas
 export const insertJurisdictionSchema = createInsertSchema(jurisdictions).omit({

@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import { randomUUID } from 'crypto';
+import { isDatabaseConfigured } from './db.js';
+import { recordStore, type RecordStore } from './record-store.js';
 
 // Authentication middleware (copied from routes.ts)
 const requireAuth = (req: any, res: any, next: any) => {
@@ -110,19 +113,19 @@ interface ProjectAction {
 }
 
 // =============================================
-// IN-MEMORY STORAGE (persists across requests)
+// STORAGE
 // =============================================
 
-const risks = new Map<string, ProjectRisk>();
-const issues = new Map<string, ProjectIssue>();
-const decisions = new Map<string, ProjectDecision>();
-const actions = new Map<string, ProjectAction>();
+const risks = recordStore<ProjectRisk>("project_risks");
+const issues = recordStore<ProjectIssue>("project_issues");
+const decisions = recordStore<ProjectDecision>("project_decisions");
+const actions = recordStore<ProjectAction>("project_actions");
 
-// Seed with sample data
-function seedData() {
+// Sample records for local development. Never loaded into a real database.
+async function seedSampleData() {
   const now = new Date().toISOString();
 
-  risks.set('risk-1', {
+  await risks.set('risk-1', {
     id: 'risk-1',
     project_id: 'project-1',
     title: 'Weather delays during construction',
@@ -140,7 +143,7 @@ function seedData() {
     updated_at: now,
   });
 
-  risks.set('risk-2', {
+  await risks.set('risk-2', {
     id: 'risk-2',
     project_id: 'project-1',
     title: 'Material cost inflation',
@@ -158,7 +161,7 @@ function seedData() {
     updated_at: now,
   });
 
-  issues.set('issue-1', {
+  await issues.set('issue-1', {
     id: 'issue-1',
     project_id: 'project-1',
     title: 'Foundation excavation delays',
@@ -176,7 +179,7 @@ function seedData() {
     updated_at: now,
   });
 
-  decisions.set('decision-1', {
+  await decisions.set('decision-1', {
     id: 'decision-1',
     project_id: 'project-1',
     issue_id: 'issue-1',
@@ -195,7 +198,7 @@ function seedData() {
     updated_at: now,
   });
 
-  actions.set('action-1', {
+  await actions.set('action-1', {
     id: 'action-1',
     project_id: 'project-1',
     decision_id: 'decision-1',
@@ -213,7 +216,9 @@ function seedData() {
   });
 }
 
-seedData();
+if (!isDatabaseConfigured) {
+  void seedSampleData();
+}
 
 // =============================================
 // HELPER
@@ -222,13 +227,18 @@ seedData();
 const probabilityScores: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 const impactScores: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
-let idCounter = Date.now();
 function nextId(prefix: string) {
-  return `${prefix}-${++idCounter}`;
+  return `${prefix}-${randomUUID()}`;
 }
 
-function getByProject<T extends { project_id: string }>(store: Map<string, T>, projectId: string): T[] {
-  return Array.from(store.values()).filter(item => item.project_id === projectId);
+async function getByProject<T extends { project_id: string }>(store: RecordStore<T>, projectId: string): Promise<T[]> {
+  return (await store.values()).filter(item => item.project_id === projectId);
+}
+
+// Fields a client may never overwrite through an update
+function withoutFixedFields(body: any) {
+  const { id, project_id, created_by, created_at, ...changes } = body || {};
+  return changes;
 }
 
 // =============================================
@@ -237,7 +247,7 @@ function getByProject<T extends { project_id: string }>(store: Map<string, T>, p
 
 router.get("/api/projects/:projectId/risks", requireAuth, requireStaff, async (req, res) => {
   try {
-    const projectRisks = getByProject(risks, req.params.projectId);
+    const projectRisks = await getByProject(risks, req.params.projectId);
     res.json({ risks: projectRisks, total: projectRisks.length });
   } catch (error) {
     console.error('Error fetching risks:', error);
@@ -273,7 +283,7 @@ router.post("/api/projects/:projectId/risks", requireAuth, requireStaff, async (
       updated_at: now,
     };
 
-    risks.set(newRisk.id, newRisk);
+    await risks.set(newRisk.id, newRisk);
     res.status(201).json(newRisk);
   } catch (error) {
     console.error('Error creating risk:', error);
@@ -283,14 +293,14 @@ router.post("/api/projects/:projectId/risks", requireAuth, requireStaff, async (
 
 router.put("/api/risks/:riskId", requireAuth, requireStaff, async (req, res) => {
   try {
-    const existing = risks.get(req.params.riskId);
+    const existing = await risks.get(req.params.riskId);
     if (!existing) return res.status(404).json({ error: 'Risk not found' });
 
-    const updated: ProjectRisk = { ...existing, ...req.body, updated_at: new Date().toISOString() };
+    const updated: ProjectRisk = { ...existing, ...withoutFixedFields(req.body), updated_at: new Date().toISOString() };
     if (req.body.probability || req.body.impact) {
       updated.risk_score = (probabilityScores[updated.probability] || 2) * (impactScores[updated.impact] || 2);
     }
-    risks.set(updated.id, updated);
+    await risks.set(updated.id, updated);
     res.json(updated);
   } catch (error) {
     console.error('Error updating risk:', error);
@@ -300,7 +310,7 @@ router.put("/api/risks/:riskId", requireAuth, requireStaff, async (req, res) => 
 
 router.post("/api/risks/:riskId/escalate", requireAuth, requireStaff, async (req, res) => {
   try {
-    const risk = risks.get(req.params.riskId);
+    const risk = await risks.get(req.params.riskId);
     if (!risk) return res.status(404).json({ error: 'Risk not found' });
 
     const now = new Date().toISOString();
@@ -325,13 +335,13 @@ router.post("/api/risks/:riskId/escalate", requireAuth, requireStaff, async (req
       created_at: now,
       updated_at: now,
     };
-    issues.set(newIssue.id, newIssue);
+    await issues.set(newIssue.id, newIssue);
 
     // Update risk status
     risk.status = 'escalated';
     risk.escalated_to_issue_id = newIssue.id;
     risk.updated_at = now;
-    risks.set(risk.id, risk);
+    await risks.set(risk.id, risk);
 
     res.json({ risk, issue: newIssue });
   } catch (error) {
@@ -346,7 +356,7 @@ router.post("/api/risks/:riskId/escalate", requireAuth, requireStaff, async (req
 
 router.get("/api/projects/:projectId/issues", requireAuth, requireStaff, async (req, res) => {
   try {
-    const projectIssues = getByProject(issues, req.params.projectId);
+    const projectIssues = await getByProject(issues, req.params.projectId);
     res.json({ issues: projectIssues, total: projectIssues.length });
   } catch (error) {
     console.error('Error fetching issues:', error);
@@ -381,7 +391,7 @@ router.post("/api/projects/:projectId/issues", requireAuth, requireStaff, async 
       updated_at: now,
     };
 
-    issues.set(newIssue.id, newIssue);
+    await issues.set(newIssue.id, newIssue);
     res.status(201).json(newIssue);
   } catch (error) {
     console.error('Error creating issue:', error);
@@ -391,14 +401,14 @@ router.post("/api/projects/:projectId/issues", requireAuth, requireStaff, async 
 
 router.put("/api/issues/:issueId", requireAuth, requireStaff, async (req, res) => {
   try {
-    const existing = issues.get(req.params.issueId);
+    const existing = await issues.get(req.params.issueId);
     if (!existing) return res.status(404).json({ error: 'Issue not found' });
 
-    const updated: ProjectIssue = { ...existing, ...req.body, updated_at: new Date().toISOString() };
+    const updated: ProjectIssue = { ...existing, ...withoutFixedFields(req.body), updated_at: new Date().toISOString() };
     if (req.body.status === 'resolved' && !updated.resolved_date) {
       updated.resolved_date = new Date().toISOString();
     }
-    issues.set(updated.id, updated);
+    await issues.set(updated.id, updated);
     res.json(updated);
   } catch (error) {
     console.error('Error updating issue:', error);
@@ -412,7 +422,7 @@ router.put("/api/issues/:issueId", requireAuth, requireStaff, async (req, res) =
 
 router.get("/api/projects/:projectId/decisions", requireAuth, requireStaff, async (req, res) => {
   try {
-    const projectDecisions = getByProject(decisions, req.params.projectId);
+    const projectDecisions = await getByProject(decisions, req.params.projectId);
     res.json({ decisions: projectDecisions, total: projectDecisions.length });
   } catch (error) {
     console.error('Error fetching decisions:', error);
@@ -447,7 +457,7 @@ router.post("/api/projects/:projectId/decisions", requireAuth, requireStaff, asy
       updated_at: now,
     };
 
-    decisions.set(newDecision.id, newDecision);
+    await decisions.set(newDecision.id, newDecision);
     res.status(201).json(newDecision);
   } catch (error) {
     console.error('Error creating decision:', error);
@@ -457,16 +467,16 @@ router.post("/api/projects/:projectId/decisions", requireAuth, requireStaff, asy
 
 router.put("/api/decisions/:decisionId", requireAuth, requireStaff, async (req, res) => {
   try {
-    const existing = decisions.get(req.params.decisionId);
+    const existing = await decisions.get(req.params.decisionId);
     if (!existing) return res.status(404).json({ error: 'Decision not found' });
 
     const now = new Date().toISOString();
-    const updated: ProjectDecision = { ...existing, ...req.body, updated_at: now };
+    const updated: ProjectDecision = { ...existing, ...withoutFixedFields(req.body), updated_at: now };
     if (req.body.decision_status === 'approved' && !updated.approved_at) {
       updated.approved_by = req.user!.id;
       updated.approved_at = now;
     }
-    decisions.set(updated.id, updated);
+    await decisions.set(updated.id, updated);
     res.json(updated);
   } catch (error) {
     console.error('Error updating decision:', error);
@@ -480,7 +490,7 @@ router.put("/api/decisions/:decisionId", requireAuth, requireStaff, async (req, 
 
 router.get("/api/projects/:projectId/actions", requireAuth, requireStaff, async (req, res) => {
   try {
-    const projectActions = getByProject(actions, req.params.projectId);
+    const projectActions = await getByProject(actions, req.params.projectId);
     res.json({ actions: projectActions, total: projectActions.length });
   } catch (error) {
     console.error('Error fetching actions:', error);
@@ -512,7 +522,7 @@ router.post("/api/projects/:projectId/actions", requireAuth, requireStaff, async
       updated_at: now,
     };
 
-    actions.set(newAction.id, newAction);
+    await actions.set(newAction.id, newAction);
     res.status(201).json(newAction);
   } catch (error) {
     console.error('Error creating action:', error);
@@ -522,15 +532,15 @@ router.post("/api/projects/:projectId/actions", requireAuth, requireStaff, async
 
 router.put("/api/actions/:actionId", requireAuth, requireStaff, async (req, res) => {
   try {
-    const existing = actions.get(req.params.actionId);
+    const existing = await actions.get(req.params.actionId);
     if (!existing) return res.status(404).json({ error: 'Action not found' });
 
     const now = new Date().toISOString();
-    const updated: ProjectAction = { ...existing, ...req.body, updated_at: now };
+    const updated: ProjectAction = { ...existing, ...withoutFixedFields(req.body), updated_at: now };
     if (req.body.status === 'completed' && !updated.completed_date) {
       updated.completed_date = now;
     }
-    actions.set(updated.id, updated);
+    await actions.set(updated.id, updated);
     res.json(updated);
   } catch (error) {
     console.error('Error updating action:', error);
@@ -540,15 +550,15 @@ router.put("/api/actions/:actionId", requireAuth, requireStaff, async (req, res)
 
 // Exported accessors for cross-module integration
 export function getRisksForProject(projectId: string) {
-  return Array.from(risks.values()).filter(r => r.project_id === projectId);
+  return getByProject(risks, projectId);
 }
 
 export function getIssuesForProject(projectId: string) {
-  return Array.from(issues.values()).filter(i => i.project_id === projectId);
+  return getByProject(issues, projectId);
 }
 
 export function getActionsForProject(projectId: string) {
-  return Array.from(actions.values()).filter(a => a.project_id === projectId);
+  return getByProject(actions, projectId);
 }
 
 export default router;

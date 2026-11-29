@@ -1219,7 +1219,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Apply risk adjustments from risk management data
-      const projectRisks = getRisksForProject(projectId);
+      const projectRisks = await getRisksForProject(projectId);
       const activeRisks = projectRisks.filter(r => !['closed', 'mitigated'].includes(r.status));
       const highRisks = activeRisks.filter(r => r.risk_score >= 6);
       if (highRisks.length > 0) {
@@ -1329,8 +1329,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // 3. RISK HEALTH (15% weight) - integrated with risk management data
       let riskScore = 90; // Start high, deduct for active risks
-      const healthRisks = getRisksForProject(projectId);
-      const healthIssues = getIssuesForProject(projectId);
+      const healthRisks = await getRisksForProject(projectId);
+      const healthIssues = await getIssuesForProject(projectId);
       const activeHealthRisks = healthRisks.filter(r => !['closed', 'mitigated'].includes(r.status));
       const openIssues = healthIssues.filter(i => !['resolved', 'closed'].includes(i.status));
       // Deduct for each active risk based on severity
@@ -1360,7 +1360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // 5. RESOURCE HEALTH (5% weight) - based on action completion and assignment
       let resourceScore = 75;
-      const projectActions = getActionsForProject(projectId);
+      const projectActions = await getActionsForProject(projectId);
       if (projectActions.length > 0) {
         const completedActions = projectActions.filter(a => a.status === 'completed').length;
         const overdueActions = projectActions.filter(a => a.due_date && new Date(a.due_date) < currentDate && a.status !== 'completed').length;
