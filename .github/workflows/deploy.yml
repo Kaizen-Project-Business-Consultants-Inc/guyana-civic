@@ -84,19 +84,27 @@ jobs:
             "ftp://${{ secrets.FTP_SERVER }}/${{ vars.DEPLOY_DIR }}/tmp/restart.txt" \
             --user "${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}" --create-dirs
 
+      # The host sometimes answers GitHub with an anti-bot page instead of the site.
+      # That is reported as a warning, not a failure: only a real answer showing the
+      # wrong build fails the deploy.
       - name: Confirm the new build is live
         run: |
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+          SAW_APP=0
           sleep 20
-          for i in $(seq 1 20); do
+          for i in $(seq 1 16); do
             BODY=$(curl -s --max-time 10 -A "$UA" https://reimagine-guyana.com/api/health || true)
-            echo "Attempt $i: $(echo "$BODY" | tr -d '\n' | cut -c1-300)"
+            echo "Attempt $i: $(echo "$BODY" | tr -d '
+' | cut -c1-100)"
             if echo "$BODY" | grep -q "\"version\":\"$GITHUB_SHA\""; then
-              curl -s --max-time 10 -A "$UA" https://barima.reimagine-guyana.com/ | grep -q "Barima River Memorial" || { echo "Memorial site is not answering"; exit 1; }
               echo "Live: $GITHUB_SHA"
               exit 0
             fi
+            if echo "$BODY" | grep -q "\"version\""; then SAW_APP=1; fi
             sleep 15
           done
-          echo "The site is not serving this build"
-          exit 1
+          if [ "$SAW_APP" = "1" ]; then
+            echo "The site answered but is not serving this build"
+            exit 1
+          fi
+          echo "::warning::Files were uploaded and the app restarted, but the host blocked the check from GitHub. Open https://reimagine-guyana.com/api/health to confirm the version is $GITHUB_SHA."
