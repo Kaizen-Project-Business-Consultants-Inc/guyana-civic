@@ -87,7 +87,8 @@ jobs:
       - name: Confirm the new build is live
         run: |
           sleep 20
-          for i in $(seq 1 12); do
+          # The host can take several minutes to swap to the new build
+          for i in $(seq 1 40); do
             BODY=$(curl -s --max-time 10 https://reimagine-guyana.com/api/health || true)
             echo "Attempt $i: ${BODY:0:120}"
             if echo "$BODY" | grep -q "\"version\":\"$GITHUB_SHA\""; then
