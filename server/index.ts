@@ -5,6 +5,8 @@ import session from "express-session";
 import { prepareDatabase } from "./migrate.js";
 
 const app = express();
+// The host serves the app behind its own HTTPS front end
+app.set("trust proxy", 1);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -20,7 +22,8 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: process.env.NODE_ENV === 'production',
+    // Secure on HTTPS; still set if the host does not report the scheme, so sign-in never breaks
+    secure: process.env.NODE_ENV === 'production' ? 'auto' : false,
     httpOnly: true,
     sameSite: 'lax',
     maxAge: 24 * 60 * 60 * 1000 // 24 hours
