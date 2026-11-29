@@ -94,8 +94,7 @@ jobs:
           sleep 20
           for i in $(seq 1 16); do
             BODY=$(curl -s --max-time 10 -A "$UA" https://reimagine-guyana.com/api/health || true)
-            echo "Attempt $i: $(echo "$BODY" | tr -d '
-' | cut -c1-100)"
+            echo "Attempt $i: $(echo "$BODY" | tr -d '\n' | cut -c1-100)"
             if echo "$BODY" | grep -q "\"version\":\"$GITHUB_SHA\""; then
               echo "Live: $GITHUB_SHA"
               exit 0
