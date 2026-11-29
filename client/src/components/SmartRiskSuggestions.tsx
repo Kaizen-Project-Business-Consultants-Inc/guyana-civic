@@ -43,7 +43,7 @@ const SmartRiskSuggestions: React.FC<SmartRiskSuggestionsProps> = ({
   const [acceptedSuggestions, setAcceptedSuggestions] = useState<Set<string>>(new Set());
   const [rejectedSuggestions, setRejectedSuggestions] = useState<Set<string>>(new Set());
 
-  // AI-powered risk suggestion logic
+  // Standard risk checklist per project type
   const generateRiskSuggestions = (category: string, type: string, projectName: string): RiskSuggestion[] => {
     const baseSuggestions: RiskSuggestion[] = [];
 
@@ -257,14 +257,8 @@ const SmartRiskSuggestions: React.FC<SmartRiskSuggestionsProps> = ({
   };
 
   useEffect(() => {
-    // Simulate AI processing time
-    const timer = setTimeout(() => {
-      const generatedSuggestions = generateRiskSuggestions(projectCategory, projectType, projectName);
-      setSuggestions(generatedSuggestions);
-      setLoading(false);
-    }, 1500);
-
-    return () => clearTimeout(timer);
+    setSuggestions(generateRiskSuggestions(projectCategory, projectType, projectName));
+    setLoading(false);
   }, [projectCategory, projectType]);
 
   const handleAcceptSuggestion = (suggestion: RiskSuggestion) => {
@@ -299,13 +293,13 @@ const SmartRiskSuggestions: React.FC<SmartRiskSuggestionsProps> = ({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Lightbulb className="h-5 w-5 text-yellow-500" />
-              AI Risk Analysis in Progress...
+              Loading common risks...
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-              <span className="ml-3 text-gray-600">Analyzing project characteristics...</span>
+              <span className="ml-3 text-gray-600">Loading...</span>
             </div>
           </CardContent>
         </Card>
@@ -319,10 +313,10 @@ const SmartRiskSuggestions: React.FC<SmartRiskSuggestionsProps> = ({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lightbulb className="h-5 w-5 text-yellow-500" />
-            Smart Risk Suggestions for {projectName}
+            Common risks to consider for {projectName}
           </CardTitle>
           <p className="text-sm text-gray-600">
-            AI-powered risk analysis based on project type: <strong>{projectCategory}</strong>
+            A standard checklist for this project type (<strong>{projectCategory}</strong>). Add the ones that apply; nothing here was worked out from this project's own records.
           </p>
         </CardHeader>
         <CardContent>
@@ -351,9 +345,6 @@ const SmartRiskSuggestions: React.FC<SmartRiskSuggestionsProps> = ({
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2">
                             <h4 className="font-semibold text-lg">{suggestion.title}</h4>
-                            <Badge className={getConfidenceColor(suggestion.confidence)}>
-                              {suggestion.confidence}% confidence
-                            </Badge>
                             <Badge variant="outline" className="flex items-center gap-1">
                               {getSourceIcon(suggestion.source)}
                               {suggestion.source.replace('_', ' ')}

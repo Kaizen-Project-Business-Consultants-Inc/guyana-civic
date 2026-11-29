@@ -259,14 +259,12 @@ const SmartAutoComplete: React.FC<SmartAutoCompleteProps> = ({
     if (newValue.length >= 2) {
       setIsLoading(true);
       console.log('SmartAutoComplete: Generating suggestions...');
-      // Simulate AI processing time
-      setTimeout(() => {
-        const newSuggestions = generateSuggestions(newValue, fieldType, projectCategory);
-        console.log('SmartAutoComplete: Generated suggestions:', newSuggestions);
-        setSuggestions(newSuggestions);
-        setShowSuggestions(newSuggestions.length > 0);
-        setIsLoading(false);
-      }, 300);
+      const newSuggestions = generateSuggestions(newValue, fieldType, projectCategory);
+      console.log('SmartAutoComplete: Generated suggestions:', newSuggestions);
+      setSuggestions(newSuggestions);
+      setShowSuggestions(newSuggestions.length > 0);
+      setIsLoading(false);
+
     } else {
       console.log('SmartAutoComplete: Input too short, clearing suggestions');
       setSuggestions([]);
@@ -349,7 +347,7 @@ const SmartAutoComplete: React.FC<SmartAutoCompleteProps> = ({
         value={value}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
-        placeholder={`${placeholder} (AI-powered)`}
+        placeholder={placeholder}
         className={`${className} ${isLoading ? 'pr-8' : ''}`}
       />
       
@@ -384,9 +382,6 @@ const SmartAutoComplete: React.FC<SmartAutoCompleteProps> = ({
                   )}
                 </div>
                 <div className="flex items-center gap-2 ml-3">
-                  <Badge className={`text-xs ${getConfidenceColor(suggestion.confidence)}`}>
-                    {suggestion.confidence}%
-                  </Badge>
                   <div className="flex items-center text-gray-400">
                     {getSourceIcon(suggestion.source)}
                   </div>
@@ -398,7 +393,7 @@ const SmartAutoComplete: React.FC<SmartAutoCompleteProps> = ({
           <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 rounded-b-lg">
             <p className="text-xs text-gray-500 flex items-center gap-1">
               <Lightbulb className="h-3 w-3" />
-              AI-powered suggestions • Use ↑↓ to navigate • Enter to select • Esc to close
+              Common entries • Use ↑↓ to navigate • Enter to select • Esc to close
             </p>
           </div>
         </div>

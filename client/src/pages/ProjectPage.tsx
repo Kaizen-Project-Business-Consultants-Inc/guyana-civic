@@ -40,15 +40,6 @@ import {
   LogOut
 } from 'lucide-react';
 import ProjectTable from '@/components/ProjectTable';
-import RAIDDashboard from '@/components/RAIDDashboard';
-import AdvancedAnalytics from '@/components/AdvancedAnalytics';
-import ProjectHealthScoreCard from '@/components/ProjectHealthScoreCard';
-import SmartResourceAllocation from '@/components/SmartResourceAllocation';
-import RiskTrendAnalysis from '@/components/RiskTrendAnalysis';
-import DeadlineReminders from '@/components/DeadlineReminders';
-import EscalationRules from '@/components/EscalationRules';
-import SmartNotifications from '@/components/SmartNotifications';
-import AITaskAssignment from '@/components/AITaskAssignment';
 import { 
   getCurrentSchedule,
   createSchedule, 
@@ -1018,144 +1009,16 @@ export default function ProjectPage({ projectId }: ProjectPageProps) {
           </Card>
         </div>
 
-        {/* Smart Buttons Grid */}
-        <div className="mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Smart Project Tools</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Analytics & Health */}
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('analytics')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-blue-100 rounded-lg">
-                    <BarChart3 className="h-6 w-6 text-blue-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Advanced Analytics</h3>
-                    <p className="text-sm text-gray-600">Deep insights & trends</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('health')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-green-100 rounded-lg">
-                    <Shield className="h-6 w-6 text-green-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Project Health</h3>
-                    <p className="text-sm text-gray-600">AI-powered health score</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Resource & Risk Management */}
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('resources')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-purple-100 rounded-lg">
-                    <Users className="h-6 w-6 text-purple-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Resource Allocation</h3>
-                    <p className="text-sm text-gray-600">Smart team optimization</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('risks')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-orange-100 rounded-lg">
-                    <AlertTriangle className="h-6 w-6 text-orange-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Risk Trends</h3>
-                    <p className="text-sm text-gray-600">Predictive risk analysis</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Timeline & Escalation */}
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('deadlines')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-red-100 rounded-lg">
-                    <Clock className="h-6 w-6 text-red-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Deadlines</h3>
-                    <p className="text-sm text-gray-600">Critical timeline tracking</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('escalations')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-yellow-100 rounded-lg">
-                    <TrendingUp className="h-6 w-6 text-yellow-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Escalations</h3>
-                    <p className="text-sm text-gray-600">Smart escalation rules</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* AI & Notifications */}
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('alerts')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-indigo-100 rounded-lg">
-                    <Bell className="h-6 w-6 text-indigo-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">Smart Alerts</h3>
-                    <p className="text-sm text-gray-600">Intelligent notifications</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => setActiveTab('ai-tasks')}>
-              <CardContent className="p-6">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-pink-100 rounded-lg">
-                    <Brain className="h-6 w-6 text-pink-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">AI Tasks</h3>
-                    <p className="text-sm text-gray-600">Automated task assignment</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 lg:grid-cols-9">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="schedule">Schedule</TabsTrigger>
-            <TabsTrigger value="raid">RAID</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="health">Health</TabsTrigger>
-            <TabsTrigger value="resources">Resources</TabsTrigger>
-            <TabsTrigger value="risks">Risks</TabsTrigger>
             <TabsTrigger value="checklist">PM Checklist</TabsTrigger>
-            <TabsTrigger value="ai-tasks">AI Tasks</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="mt-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Project Details</CardTitle>
@@ -1184,37 +1047,6 @@ export default function ProjectPage({ projectId }: ProjectPageProps) {
                       <div>
                         <label className="text-sm font-medium text-gray-500">Created</label>
                         <p className="text-sm text-gray-900 mt-1">{formatDate(project.createdAt)}</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Recent Activity</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <div className="flex-1">
-                        <p className="text-sm text-gray-900">Project milestone completed</p>
-                        <p className="text-xs text-gray-500">2 hours ago</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                      <div className="flex-1">
-                        <p className="text-sm text-gray-900">Budget review completed</p>
-                        <p className="text-xs text-gray-500">1 day ago</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                      <div className="flex-1">
-                        <p className="text-sm text-gray-900">Risk assessment updated</p>
-                        <p className="text-xs text-gray-500">3 days ago</p>
                       </div>
                     </div>
                   </div>
@@ -1503,26 +1335,6 @@ export default function ProjectPage({ projectId }: ProjectPageProps) {
             </div>
           </TabsContent>
 
-          <TabsContent value="raid" className="mt-6">
-            <RAIDDashboard projectId={projectId} />
-          </TabsContent>
-
-          <TabsContent value="analytics" className="mt-6">
-            <AdvancedAnalytics projectId={projectId} />
-          </TabsContent>
-
-          <TabsContent value="health" className="mt-6">
-            <ProjectHealthScoreCard projectId={projectId} />
-          </TabsContent>
-
-          <TabsContent value="resources" className="mt-6">
-            <SmartResourceAllocation projectId={projectId} />
-          </TabsContent>
-
-          <TabsContent value="risks" className="mt-6">
-            <RiskTrendAnalysis projectId={projectId} />
-          </TabsContent>
-
           <TabsContent value="checklist" className="mt-6">
             <div className="space-y-6">
               {/* PM Checklist Header */}
@@ -1677,9 +1489,6 @@ export default function ProjectPage({ projectId }: ProjectPageProps) {
             </div>
           </TabsContent>
 
-          <TabsContent value="ai-tasks" className="mt-6">
-            <AITaskAssignment projectId={projectId} />
-          </TabsContent>
         </Tabs>
       </div>
 

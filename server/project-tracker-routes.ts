@@ -346,6 +346,11 @@ function applyFilters(allProjects: Project[], filters: ProjectFilters): Project[
   return result;
 }
 
+/** Internal project records for one region (primary or secondary). */
+export async function listProjectsForJurisdiction(jurisdictionId: string): Promise<Project[]> {
+  return applyFilters(await projects.values(), { jurisdictionId });
+}
+
 function buildSummary(projectList: Project[]): ProjectSummary {
   const activeStatuses = ['in_progress', 'planning', 'approved', 'assigned', 'initiate'];
   const now = new Date();

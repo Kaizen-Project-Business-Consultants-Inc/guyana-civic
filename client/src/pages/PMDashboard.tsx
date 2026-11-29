@@ -38,22 +38,8 @@ import {
   type ProjectAction
 } from '@/api/risk-management-api';
 import RiskManagementForms from '@/components/RiskManagementForms';
-import RAIDDashboard from '@/components/RAIDDashboard';
 import SmartRiskSuggestions from '@/components/SmartRiskSuggestions';
-import SmartIssueEscalation from '@/components/SmartIssueEscalation';
-import SmartDecisionEngine from '@/components/SmartDecisionEngine';
-import SmartActionPrioritization from '@/components/SmartActionPrioritization';
-import CrossProjectRiskAnalysis from '@/components/CrossProjectRiskAnalysis';
 import NotificationSystem, { type Notification } from '@/components/NotificationSystem';
-import AdvancedAnalytics from '@/components/AdvancedAnalytics';
-import ProjectHealthScoreCard from '@/components/ProjectHealthScoreCard';
-import SmartResourceAllocation from '@/components/SmartResourceAllocation';
-import RiskTrendAnalysis from '@/components/RiskTrendAnalysis';
-import DeadlineReminders from '@/components/DeadlineReminders';
-import EscalationRules from '@/components/EscalationRules';
-import ApprovalWorkflows from '@/components/ApprovalWorkflows';
-import SmartNotifications from '@/components/SmartNotifications';
-import AITaskAssignment from '@/components/AITaskAssignment';
 
 // API function to get current user
 const getCurrentUser = async (): Promise<{ user: any }> => {
@@ -102,30 +88,8 @@ const PMDashboard: React.FC = () => {
   const [showRiskManagement, setShowRiskManagement] = useState(false);
   const [selectedProjectForRisk, setSelectedProjectForRisk] = useState<any>(null);
   const [riskManagementInitialTab, setRiskManagementInitialTab] = useState<'risk' | 'issue' | 'decision' | 'action'>('risk');
-  const [showRAIDDashboard, setShowRAIDDashboard] = useState(false);
-  const [selectedProjectForRAID, setSelectedProjectForRAID] = useState<any>(null);
-  const [showSmartIssueEscalation, setShowSmartIssueEscalation] = useState(false);
-  const [selectedProjectForEscalation, setSelectedProjectForEscalation] = useState<any>(null);
-  const [showSmartActionPrioritization, setShowSmartActionPrioritization] = useState(false);
-  const [selectedProjectForPrioritization, setSelectedProjectForPrioritization] = useState<any>(null);
-  const [showCrossProjectAnalysis, setShowCrossProjectAnalysis] = useState(false);
-  const [showSmartDecisionEngine, setShowSmartDecisionEngine] = useState(false);
-  const [selectedProjectForDecisionEngine, setSelectedProjectForDecisionEngine] = useState<any>(null);
   const [showSmartRiskSuggestions, setShowSmartRiskSuggestions] = useState(false);
   const [selectedProjectForSmartSuggestions, setSelectedProjectForSmartSuggestions] = useState<any>(null);
-  const [showAdvancedAnalytics, setShowAdvancedAnalytics] = useState(false);
-  const [showProjectHealthScore, setShowProjectHealthScore] = useState(false);
-  const [selectedProjectForHealth, setSelectedProjectForHealth] = useState<any>(null);
-  const [showSmartResourceAllocation, setShowSmartResourceAllocation] = useState(false);
-  const [selectedProjectForResourceAllocation, setSelectedProjectForResourceAllocation] = useState<any>(null);
-  const [showRiskTrendAnalysis, setShowRiskTrendAnalysis] = useState(false);
-  const [selectedProjectForRiskTrends, setSelectedProjectForRiskTrends] = useState<any>(null);
-  const [showDeadlineReminders, setShowDeadlineReminders] = useState(false);
-  const [selectedProjectForDeadlines, setSelectedProjectForDeadlines] = useState<any>(null);
-  const [showEscalationRules, setShowEscalationRules] = useState(false);
-  const [showApprovalWorkflows, setShowApprovalWorkflows] = useState(false);
-  const [showSmartNotifications, setShowSmartNotifications] = useState(false);
-  const [showAITaskAssignment, setShowAITaskAssignment] = useState(false);
   
   const { data: authData, isLoading } = useQuery({
     queryKey: ['auth', 'me'],
@@ -292,22 +256,6 @@ const PMDashboard: React.FC = () => {
   };
 
   // RAID Dashboard handlers
-  const handleViewRAID = (project: any) => {
-    setSelectedProjectForRAID(project);
-    setShowRAIDDashboard(true);
-  };
-
-  const handleRAIDDashboardClose = () => {
-    setShowRAIDDashboard(false);
-    setSelectedProjectForRAID(null);
-  };
-
-  const handleRAIDAddNew = (type: 'risk' | 'issue' | 'decision' | 'action') => {
-    setShowRAIDDashboard(false);
-    setSelectedProjectForRisk(selectedProjectForRAID);
-    setRiskManagementInitialTab(type);
-    setShowRiskManagement(true);
-  };
 
   const handleGetAISuggestions = (project: any) => {
     setSelectedProjectForSmartSuggestions(project);
@@ -317,54 +265,6 @@ const PMDashboard: React.FC = () => {
   const handleSmartSuggestionsClose = () => {
     setShowSmartRiskSuggestions(false);
     setSelectedProjectForSmartSuggestions(null);
-  };
-
-  const handleSmartIssueEscalationClick = (project: any) => {
-    setSelectedProjectForEscalation(project);
-    setShowSmartIssueEscalation(true);
-  };
-
-  const handleSmartIssueEscalationClose = () => {
-    setShowSmartIssueEscalation(false);
-    setSelectedProjectForEscalation(null);
-  };
-
-  const handleEscalationCreated = (escalation: any) => {
-    console.log('New escalation created:', escalation);
-    // Could trigger notifications or other actions here
-  };
-
-  const handleSmartActionPrioritizationClick = (project: any) => {
-    setSelectedProjectForPrioritization(project);
-    setShowSmartActionPrioritization(true);
-  };
-
-  const handleSmartActionPrioritizationClose = () => {
-    setShowSmartActionPrioritization(false);
-    setSelectedProjectForPrioritization(null);
-  };
-
-  const handleCrossProjectAnalysisClick = () => {
-    setShowCrossProjectAnalysis(true);
-  };
-
-  const handleCrossProjectAnalysisClose = () => {
-    setShowCrossProjectAnalysis(false);
-  };
-
-  const handleSmartDecisionEngineClick = (project: any) => {
-    setSelectedProjectForDecisionEngine(project);
-    setShowSmartDecisionEngine(true);
-  };
-
-  const handleSmartDecisionEngineClose = () => {
-    setShowSmartDecisionEngine(false);
-    setSelectedProjectForDecisionEngine(null);
-  };
-
-  const handleDecisionRecommendationGenerated = (recommendation: any) => {
-    console.log('New decision recommendation generated:', recommendation);
-    // Could trigger notifications or other actions here
   };
 
   const handleAcceptRiskSuggestion = async (suggestion: any) => {
@@ -1410,7 +1310,7 @@ const PMDashboard: React.FC = () => {
                           <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
                             <h5 className="font-medium text-yellow-900 dark:text-yellow-100 mb-2 flex items-center gap-2">
                               <Lightbulb className="h-4 w-4" />
-                              Smart PM Tips
+                              PM Tips
                             </h5>
                             <div className="space-y-2 text-sm text-yellow-800 dark:text-yellow-200">
                               <p>• <strong>Critical</strong> items should be done before starting the task</p>
@@ -1937,7 +1837,7 @@ const PMDashboard: React.FC = () => {
                           <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
                             <h5 className="font-medium text-yellow-900 dark:text-yellow-100 mb-2 flex items-center gap-2">
                               <Lightbulb className="h-4 w-4" />
-                              Smart PM Tips
+                              PM Tips
                             </h5>
                             <div className="space-y-2 text-sm text-yellow-800 dark:text-yellow-200">
                               <p>• <strong>Critical</strong> items should be done before starting the task</p>
@@ -1993,7 +1893,7 @@ const PMDashboard: React.FC = () => {
                 Planning: {selectedProject.name}
               </h2>
               <p className="text-muted-foreground">
-                Select a smart template to generate your project schedule and required documents.
+                Select a template to generate your project schedule and required documents.
               </p>
             </div>
         <ProjectPlanningTemplates
@@ -2023,109 +1923,6 @@ const PMDashboard: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            <Button
-              onClick={() => window.open('http://localhost:3001', '_blank')}
-              className="bg-green-600 hover:bg-green-700 text-white"
-              size="sm"
-            >
-              <ExternalLink className="h-4 w-4 mr-2" />
-              🚀 PM Application
-            </Button>
-            <Button
-              onClick={handleCrossProjectAnalysisClick}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
-              size="sm"
-            >
-              <BarChart3 className="h-4 w-4 mr-2" />
-              🔍 Portfolio Analysis
-            </Button>
-            <Button
-              onClick={() => setShowAdvancedAnalytics(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white"
-              size="sm"
-            >
-              <Brain className="h-4 w-4 mr-2" />
-              📊 Advanced Analytics
-            </Button>
-            <Button
-              onClick={() => {
-                setShowProjectHealthScore(true);
-                setSelectedProjectForHealth(projectsData?.projects?.[0] || null);
-              }}
-              className="bg-green-600 hover:bg-green-700 text-white"
-              size="sm"
-            >
-              <Target className="h-4 w-4 mr-2" />
-              🏥 Project Health
-            </Button>
-            <Button
-              onClick={() => {
-                setShowSmartResourceAllocation(true);
-                setSelectedProjectForResourceAllocation(projectsData?.projects?.[0] || null);
-              }}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
-              size="sm"
-            >
-              <Users className="h-4 w-4 mr-2" />
-              👥 Resource Allocation
-            </Button>
-            <Button
-              onClick={() => {
-                setShowRiskTrendAnalysis(true);
-                setSelectedProjectForRiskTrends(projectsData?.projects?.[0] || null);
-              }}
-              className="bg-red-600 hover:bg-red-700 text-white"
-              size="sm"
-            >
-              <TrendingUp className="h-4 w-4 mr-2" />
-              📈 Risk Trends
-            </Button>
-            <Button
-              onClick={() => {
-                setShowDeadlineReminders(true);
-                setSelectedProjectForDeadlines(projectsData?.projects?.[0] || null);
-              }}
-              className="bg-purple-600 hover:bg-purple-700 text-white"
-              size="sm"
-            >
-              <Clock className="h-4 w-4 mr-2" />
-              ⏰ Deadlines
-            </Button>
-            <Button
-              onClick={() => {
-                setShowEscalationRules(true);
-                setSelectedProjectForEscalation(projectsData?.projects?.[0] || null);
-              }}
-              className="bg-red-600 hover:bg-red-700 text-white"
-              size="sm"
-            >
-              <AlertTriangle className="h-4 w-4 mr-2" />
-              🚨 Escalations
-            </Button>
-            <Button
-              onClick={() => setShowApprovalWorkflows(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white"
-              size="sm"
-            >
-              <CheckCircle className="h-4 w-4 mr-2" />
-              ✅ Approvals
-            </Button>
-            <Button
-              onClick={() => setShowSmartNotifications(true)}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
-              size="sm"
-            >
-              <Bell className="h-4 w-4 mr-2" />
-              🔔 Smart Alerts
-            </Button>
-            <Button
-              onClick={() => setShowAITaskAssignment(true)}
-              className="bg-cyan-600 hover:bg-cyan-700 text-white"
-              size="sm"
-            >
-              <User className="h-4 w-4 mr-2" />
-              🤖 AI Tasks
-            </Button>
             <NotificationSystem 
               userId={user.id}
               onNotificationClick={(notification) => {
@@ -2136,7 +1933,7 @@ const PMDashboard: React.FC = () => {
                   const project = projectsData?.projects?.find(p => p.id === notification.projectId);
                   if (project) {
                     if (notification.type === 'risk' || notification.type === 'issue') {
-                      handleViewRAID(project);
+                      handleRiskManagementClick(project);
                     } else {
                       // For other types, could show project details or schedule
                       console.log('Navigate to project:', project);
@@ -2180,11 +1977,7 @@ const PMDashboard: React.FC = () => {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Spend to Date</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">% Complete</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Link to Risks</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">AI Suggestions</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Issue Escalation</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Decision Tracking</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action Priority</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Common Risks</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">View Project</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Link to Issues</th>
                     </tr>
@@ -2192,7 +1985,7 @@ const PMDashboard: React.FC = () => {
                   <tbody className="bg-white divide-y divide-gray-200">
                     {projectsLoading ? (
                       <tr>
-                        <td colSpan={17} className="px-6 py-4 text-center">
+                        <td colSpan={13} className="px-6 py-4 text-center">
                           <div className="flex items-center justify-center space-x-2">
                             <Loader2 className="h-4 w-4 animate-spin" />
                             <span>Loading projects...</span>
@@ -2201,7 +1994,7 @@ const PMDashboard: React.FC = () => {
                       </tr>
                     ) : projectsError ? (
                       <tr>
-                        <td colSpan={16} className="px-6 py-4 text-center text-red-500">
+                        <td colSpan={13} className="px-6 py-4 text-center text-red-500">
                           <div className="flex items-center justify-center space-x-2">
                             <AlertCircle className="h-4 w-4" />
                             <span>Failed to load projects</span>
@@ -2277,19 +2070,6 @@ const PMDashboard: React.FC = () => {
                             <Button 
                               variant="ghost" 
                               size="sm" 
-                              className="text-blue-600 hover:text-blue-800"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleViewRAID(project);
-                              }}
-                            >
-                              View RAID
-                            </Button>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
                               className="text-purple-600 hover:text-purple-800"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -2297,50 +2077,7 @@ const PMDashboard: React.FC = () => {
                               }}
                             >
                               <Lightbulb className="h-4 w-4 mr-1" />
-                              AI Suggestions
-                            </Button>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="text-orange-600 hover:text-orange-800"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSmartIssueEscalationClick(project);
-                              }}
-                            >
-                              <TrendingUp className="h-4 w-4 mr-1" />
-                              Escalation
-                            </Button>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="text-indigo-600 hover:text-indigo-800"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSmartDecisionEngineClick(project);
-                              }}
-                            >
-                              <BarChart3 className="h-4 w-4 mr-1" />
-                              Decisions
-                            </Button>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            <Button 
-                              variant="default" 
-                              size="sm" 
-                              className="bg-purple-600 hover:bg-purple-700 text-white font-bold"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                console.log('AI Priority button clicked for project:', project.name);
-                                handleSmartActionPrioritizationClick(project);
-                              }}
-                            >
-                              <Target className="h-4 w-4 mr-1" />
-                              🧠 AI Priority
+                              Common Risks
                             </Button>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -2376,7 +2113,7 @@ const PMDashboard: React.FC = () => {
                       })
                     ) : (
                       <tr>
-                        <td colSpan={16} className="px-6 py-4 text-center text-muted-foreground">
+                        <td colSpan={13} className="px-6 py-4 text-center text-muted-foreground">
                           <div className="flex flex-col items-center space-y-2">
                             <ClipboardList className="h-8 w-8" />
                             <p>No projects assigned to you yet</p>
@@ -2454,15 +2191,6 @@ const PMDashboard: React.FC = () => {
         />
       )}
 
-      {showRAIDDashboard && selectedProjectForRAID && (
-        <RAIDDashboard
-          projectId={selectedProjectForRAID.id}
-          projectName={selectedProjectForRAID.name}
-          onClose={handleRAIDDashboardClose}
-          onAddNew={handleRAIDAddNew}
-        />
-      )}
-
       {showSmartRiskSuggestions && selectedProjectForSmartSuggestions && (
         <SmartRiskSuggestions
           projectId={selectedProjectForSmartSuggestions.id}
@@ -2475,232 +2203,6 @@ const PMDashboard: React.FC = () => {
         />
       )}
 
-      {showSmartIssueEscalation && selectedProjectForEscalation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold text-gray-900">
-                  Smart Issue Escalation - {selectedProjectForEscalation.name}
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSmartIssueEscalationClose}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  <XCircle className="h-5 w-5" />
-                </Button>
-              </div>
-              <SmartIssueEscalation
-                projectId={selectedProjectForEscalation.id}
-                onEscalationCreated={handleEscalationCreated}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showSmartDecisionEngine && selectedProjectForDecisionEngine && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold text-gray-900">
-                  Smart Decision Engine - {selectedProjectForDecisionEngine.name}
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSmartDecisionEngineClose}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  <XCircle className="h-5 w-5" />
-                </Button>
-              </div>
-              <SmartDecisionEngine
-                projectId={selectedProjectForDecisionEngine.id}
-                onRecommendationGenerated={handleDecisionRecommendationGenerated}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showSmartActionPrioritization && selectedProjectForPrioritization && (
-        <SmartActionPrioritization 
-          projectId={selectedProjectForPrioritization.id}
-          project={selectedProjectForPrioritization}
-          onClose={handleSmartActionPrioritizationClose}
-        />
-      )}
-
-      {showCrossProjectAnalysis && (
-        <CrossProjectRiskAnalysis
-          userId={user.id}
-          projects={projectsData?.projects || []}
-          onClose={handleCrossProjectAnalysisClose}
-        />
-      )}
-
-      {showAdvancedAnalytics && (
-        <AdvancedAnalytics
-          projects={projectsData?.projects || []}
-          onClose={() => setShowAdvancedAnalytics(false)}
-        />
-      )}
-
-      {showProjectHealthScore && selectedProjectForHealth && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Project Health Analysis</h2>
-                <button
-                  onClick={() => setShowProjectHealthScore(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <ProjectHealthScoreCard projectId={selectedProjectForHealth.id} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showSmartResourceAllocation && selectedProjectForResourceAllocation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Smart Resource Allocation</h2>
-                <button
-                  onClick={() => setShowSmartResourceAllocation(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <SmartResourceAllocation projectId={selectedProjectForResourceAllocation.id} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showRiskTrendAnalysis && selectedProjectForRiskTrends && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-5xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Risk Trend Analysis</h2>
-                <button
-                  onClick={() => setShowRiskTrendAnalysis(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <RiskTrendAnalysis projectId={selectedProjectForRiskTrends.id} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showDeadlineReminders && selectedProjectForDeadlines && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Deadline Reminders</h2>
-                <button
-                  onClick={() => setShowDeadlineReminders(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <DeadlineReminders projectId={selectedProjectForDeadlines.id} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showEscalationRules && selectedProjectForEscalation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-5xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Auto-Escalation Rules</h2>
-                <button
-                  onClick={() => setShowEscalationRules(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <EscalationRules projectId={selectedProjectForEscalation.id} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showApprovalWorkflows && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-6xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Approval Workflows</h2>
-                <button
-                  onClick={() => setShowApprovalWorkflows(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <ApprovalWorkflows userRole={user.role} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showSmartNotifications && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-5xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Smart Notifications</h2>
-                <button
-                  onClick={() => setShowSmartNotifications(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <SmartNotifications userRole={user.role} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showAITaskAssignment && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-6xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">AI-Powered Task Assignment</h2>
-                <button
-                  onClick={() => setShowAITaskAssignment(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  ✕
-                </button>
-              </div>
-              <AITaskAssignment />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
