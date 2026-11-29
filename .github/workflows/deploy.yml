@@ -1,0 +1,101 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Check and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Type-check, build the site, bundle the server into dist/server/index.js
+      - run: npm run build:deploy
+
+      - name: Smoke-test the build (must start and answer before anything is uploaded)
+        run: |
+          PORT=5099 node app.js > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            BODY=$(curl -s --max-time 3 http://127.0.0.1:5099/api/health || true)
+            if echo "$BODY" | grep -q "\"version\":\"$GITHUB_SHA\""; then OK=1; break; fi
+            sleep 1
+          done
+          cat server.log
+          [ "$OK" = "1" ] || { echo "Server did not start"; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5099/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5099/api/projects)" = "401"
+          curl -s -H "Host: barima.reimagine-guyana.com" http://127.0.0.1:5099/ | grep -q "Barima River Memorial"
+
+      - name: Collect the files that go to the host
+        run: |
+          mkdir release
+          cp -r dist migrations app.js release/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          retention-days: 7
+
+  deploy:
+    name: Deploy to reimagine-guyana.com
+    needs: build
+    # Off until the repository variable DEPLOY_ENABLED is set to "true"
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      # Uploads dist/, migrations/ and app.js into the app folder. Anything else
+      # already there (data/, uploads/, node_modules/, .htaccess) is left alone.
+      - name: Upload via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: release/
+          server-dir: ${{ vars.DEPLOY_DIR }}/
+          dangerous-clean-slate: false
+
+      # Passenger restarts the app when tmp/restart.txt changes
+      - name: Restart the app
+        run: |
+          echo "restart-$(date +%s)" > restart.txt
+          curl --fail --silent --show-error -T restart.txt --ssl-reqd --insecure \
+            "ftp://${{ secrets.FTP_SERVER }}/${{ vars.DEPLOY_DIR }}/tmp/restart.txt" \
+            --user "${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}" --create-dirs
+
+      - name: Confirm the new build is live
+        run: |
+          sleep 20
+          for i in $(seq 1 12); do
+            BODY=$(curl -s --max-time 10 https://reimagine-guyana.com/api/health || true)
+            echo "Attempt $i: ${BODY:0:120}"
+            if echo "$BODY" | grep -q "\"version\":\"$GITHUB_SHA\""; then
+              curl -s --max-time 10 https://barima.reimagine-guyana.com/ | grep -q "Barima River Memorial" || { echo "Memorial site is not answering"; exit 1; }
+              echo "Live: $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "The site is not serving this build"
+          exit 1

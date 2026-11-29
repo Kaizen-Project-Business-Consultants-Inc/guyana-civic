@@ -156,6 +156,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Used by the deploy pipeline to confirm which build is live
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true, version: process.env.BUILD_COMMIT || "dev" });
+  });
+
   app.get("/api/auth/me", (req, res) => {
     if (req.session?.user) {
       res.json({ user: req.session.user });
